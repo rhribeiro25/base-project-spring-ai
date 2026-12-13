@@ -17,6 +17,8 @@ As versões do Spring são releases estáveis, sem milestones ou snapshots. JUni
 
 ## Arquitetura
 
+Veja os [diagramas da arquitetura e da inicialização com Docker](docs/architecture.md) para acompanhar o caminho de uma mensagem e entender como as camadas se conectam.
+
 ```text
 REST → AskAiUseCase → AskAiService → ChatModelPort
                                       ↑
