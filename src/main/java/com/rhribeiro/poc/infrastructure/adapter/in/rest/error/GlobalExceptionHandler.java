@@ -1,4 +1,4 @@
-package com.rhribeiro.poc.infrastructure.exception;
+package com.rhribeiro.poc.infrastructure.adapter.in.rest.error;
 
 import com.rhribeiro.poc.application.exception.AiProviderException;
 import java.time.Instant;

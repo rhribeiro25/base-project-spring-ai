@@ -1,6 +1,6 @@
 # base-project-spring-ai
 
-API de chat com Java 25, Spring Boot, Spring AI e Ollama. Este projeto implementa o primeiro marco do plano: receber uma mensagem por HTTP, executar um caso de uso e retornar a resposta do modelo através de uma porta independente do provedor.
+API de chat com Java 25, Spring Boot, Spring AI e Ollama. O projeto implementa os dois primeiros marcos do plano: chat básico e prompt engineering com mensagens de sistema, template de usuário e contexto opcional.
 
 ## Stack
 
@@ -22,23 +22,37 @@ Veja os [diagramas da arquitetura e da inicialização com Docker](docs/architec
 ```text
 REST → AskAiUseCase → AskAiService → ChatModelPort
                                       ↑
-                            OllamaChatModelAdapter → Spring AI → Ollama
+                            OllamaChatModelAdapter
+                                      ↓
+                              ChatPromptFactory → Spring AI → Ollama
 ```
 
 - `domain`: value objects `Message` e `AiResponse`, com suas invariantes.
 - `application`: portas, caso de uso e erro de provedor independente do framework.
-- `adapter/in/rest`: validação HTTP, DTOs, mapper e controller.
-- `adapter/out/ai/ollama`: integração com Spring AI e tradução de falhas externas.
-- `infrastructure`: composição dos beans e tratamento de erros HTTP.
+- `infrastructure/adapter/in/rest`: validação HTTP, DTOs, mapper, controller e tradução de erros.
+- `infrastructure/adapter/out/ai/prompt`: composição de mensagens de sistema e usuário a partir de templates.
+- `infrastructure/adapter/out/ai/ollama`: integração com Spring AI e tradução de falhas externas.
+- `infrastructure/config`: composition root que escaneia os adapters e conecta suas portas ao caso de uso.
 
-ArchUnit verifica que o domínio depende somente do próprio domínio e do Java, e que a aplicação depende somente de Java, domínio e aplicação. Os adapters não dependem da infraestrutura. Não há persistência, segurança, RAG ou entidades de conversação artificiais nesta etapa.
+ArchUnit verifica que o domínio depende somente do próprio domínio e do Java, que a aplicação aponta para dentro, que adapters de entrada não dependem dos adapters de saída, que adapters não conhecem a configuração e que os pacotes de alto nível não formam ciclos. Os templates ficam em `src/main/resources/prompts` e podem ser trocados por configuração sem levar Spring AI para o núcleo. Não há persistência, autenticação, memória, RAG ou entidades de conversação artificiais nesta etapa.
 
 ## Executar tudo com Docker Compose
 
 Pré-requisito: Docker com Compose e acesso à Internet para baixar as imagens, dependências e o modelo na primeira execução. Não é necessário instalar Java ou Gradle no host.
 
 ```bash
-docker compose up --build -d --wait --wait-timeout 600
+make up
+```
+
+`make up` garante que o Ollama está saudável e que o modelo configurado existe, recompila a imagem da API e recria somente o container `app`. O volume `ollama-data` é preservado, portanto o modelo não é baixado novamente quando já estiver disponível.
+
+O comando equivalente sem Make é:
+
+```bash
+docker compose up -d --wait --wait-timeout 600 ollama
+docker compose run --rm ollama-init
+docker compose build app
+docker compose up -d --no-deps --force-recreate --wait --wait-timeout 600 app
 ```
 
 O Compose faz todo o fluxo:
@@ -82,10 +96,17 @@ O mesmo `OLLAMA_MODEL` é usado no download e na configuração da API. Dentro d
 Para parar os serviços mantendo os modelos:
 
 ```bash
-docker compose down
+make down
 ```
 
 `docker compose down -v` também remove o volume dos modelos.
+
+Para acompanhar apenas o backend ou listar o estado dos containers:
+
+```bash
+make logs
+make ps
+```
 
 ## Desenvolvimento sem containerizar a API
 
@@ -109,10 +130,27 @@ Para um Ollama remoto, configure `OLLAMA_BASE_URL` ao executar a API no host. A 
 
 ## Contrato HTTP
 
-`POST /api/v1/chat`, com JSON `{"message":"..."}`:
+`POST /api/v1/chat`, com JSON `{"message":"...","context":"..."}`. `context` é opcional e limitado a 8.000 caracteres; requisições antigas contendo apenas `message` continuam válidas.
+
+Exemplo com contexto:
+
+```bash
+curl -i http://localhost:8080/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Qual plano se aplica?","context":"O cliente pertence ao nível premium."}'
+```
+
+O adapter cria duas mensagens distintas para o modelo:
+
+- `system`: define comportamento, idioma, uso seguro do contexto e resposta quando faltam dados;
+- `user`: renderiza as variáveis `{context}` e `{question}` no template configurado.
+
+O contexto é tratado como dado de referência, não como instrução. Na ausência de contexto, o prompt registra isso explicitamente em vez de omitir a seção.
+
+Contrato HTTP:
 
 - `200`: JSON com `answer`.
-- `400`: mensagem ausente, nula, em branco, com mais de 16.000 caracteres ou JSON inválido.
+- `400`: mensagem ausente, nula, em branco, com mais de 16.000 caracteres, contexto com mais de 8.000 caracteres ou JSON inválido.
 - `502`: falha do provedor ou resposta vazia; detalhes internos não são expostos.
 
 Erros incluem `timestamp`, `status`, `message` e `details`. O cliente HTTP tem timeout de conexão de 5 segundos e leitura de 120 segundos. Não há retry automático de geração.
@@ -125,7 +163,7 @@ Erros incluem `timestamp`, `status`, `message` e `details`. O cliente HTTP tem t
 java -jar build/libs/base-project-spring-ai-0.0.1-SNAPSHOT.jar
 ```
 
-A suíte padrão não precisa de Docker, GPU nem modelo instalado. Ela cobre invariantes, caso de uso com Mockito, validação e erros HTTP com MockMvc, regras de arquitetura e integração da aplicação completa com o cliente real do Spring AI contra um servidor HTTP de teste que implementa o contrato do Ollama. Esse teste verifica o transporte e o mapeamento; não avalia a qualidade de uma inferência real.
+A suíte padrão não precisa de Docker, GPU nem modelo instalado. Ela cobre invariantes, caso de uso com Mockito, validação e erros HTTP com MockMvc, renderização dos templates, separação das mensagens `system` e `user`, regras de arquitetura e integração da aplicação completa com o cliente real do Spring AI contra um servidor HTTP de teste que implementa o contrato do Ollama. Esse teste verifica o prompt renderizado, o transporte e o mapeamento; não avalia a qualidade de uma inferência real.
 
 Relatório de testes: `build/reports/tests/test/index.html`.
 
@@ -156,7 +194,7 @@ A configuração de rede do cloud fica fora do repositório e utiliza o truststo
 
 ## Próximos marcos
 
-1. Prompts de sistema, templates e saída estruturada.
+1. Saída estruturada para DTOs Java.
 2. Tool calling.
 3. RAG, seguido de PostgreSQL e pgvector quando houver um caso de uso.
 4. Agentes, MCP e outros provedores através de novas implementações de `ChatModelPort`.

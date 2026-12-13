@@ -1,4 +1,4 @@
-package com.rhribeiro.poc.infrastructure.exception;
+package com.rhribeiro.poc.infrastructure.adapter.in.rest.error;
 
 import java.time.Instant;
 import java.util.List;

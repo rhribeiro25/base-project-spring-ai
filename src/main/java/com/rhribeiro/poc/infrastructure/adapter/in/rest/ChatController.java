@@ -1,9 +1,9 @@
-package com.rhribeiro.poc.adapter.in.rest;
+package com.rhribeiro.poc.infrastructure.adapter.in.rest;
 
-import com.rhribeiro.poc.adapter.in.rest.mapper.ChatRestMapper;
-import com.rhribeiro.poc.adapter.in.rest.request.ChatRequest;
-import com.rhribeiro.poc.adapter.in.rest.response.ChatResponse;
 import com.rhribeiro.poc.application.port.in.AskAiUseCase;
+import com.rhribeiro.poc.infrastructure.adapter.in.rest.mapper.ChatRestMapper;
+import com.rhribeiro.poc.infrastructure.adapter.in.rest.request.ChatRequest;
+import com.rhribeiro.poc.infrastructure.adapter.in.rest.response.ChatResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -1,4 +1,4 @@
-package com.rhribeiro.poc.adapter.out.ai.ollama;
+package com.rhribeiro.poc.infrastructure.adapter.out.ai.ollama;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -78,7 +78,24 @@ class OllamaChatModelAdapterIntegrationTest {
         String response = client.post().uri("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
                 .body("{\"message\":\"Hello\"}").retrieve().body(String.class);
         assertThat(response).contains("\"answer\":\"Hello Renan\"");
-        assertThat(REQUEST.get()).contains("Hello", "qwen3:4b", "\"stream\":false");
+        assertThat(REQUEST.get()).contains(
+                "Hello",
+                "No additional context was provided.",
+                "precise and reliable assistant",
+                "\"role\":\"system\"",
+                "\"role\":\"user\"",
+                "qwen3:4b",
+                "\"stream\":false");
+    }
+
+    @Test
+    void sendsOptionalContextInsideRenderedUserPrompt() {
+        client.post().uri("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"message":"Which plan applies?","context":"Customer tier: premium"}
+                        """).retrieve().body(String.class);
+
+        assertThat(REQUEST.get()).contains("Which plan applies?", "Customer tier: premium");
     }
 
     @Test
