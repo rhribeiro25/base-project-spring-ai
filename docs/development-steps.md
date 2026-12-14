@@ -1,12 +1,25 @@
-| Etapa / capacidade | Status | O que a IA consegue fazer | Ferramenta / tecnologia |
-|---|---|---|---|
-| **1. Chat básico** | Concluída | Receber uma pergunta e gerar uma resposta | **Spring AI + Ollama + Qwen** |
-| **2. Prompt Engineering** | Concluída | Definir system prompts, instruções, templates e contexto | **Spring AI Prompt API** |
-| **3. Structured Output** | Próxima | Retornar objetos estruturados em vez de texto livre, como JSON/DTO Java | **Spring AI Structured Output** |
-| **4. Tool Calling** | Planejada | O LLM decide chamar funções Java, serviços, APIs etc. | **Spring AI Tool Calling** |
-| **5. RAG** | Planejada | Consultar seus próprios documentos/dados antes de responder | **Spring AI RAG + Embeddings** |
-| **6. Vector Database** | Planejada | Armazenar embeddings e fazer busca semântica | **PostgreSQL + pgvector** |
-| **7. Memory** | Planejada | Manter contexto e histórico das conversas | **Spring AI Chat Memory** |
-| **8. MCP** | Planejada | Conectar a IA de forma padronizada a ferramentas e fontes externas | **Spring AI MCP** |
-| **9. Multi-model / Multi-provider** | Planejada | Alternar entre diferentes modelos/providers | **Spring AI + Ollama / OpenAI / Anthropic etc.** |
-| **10. Agent** | Planejada | Receber um objetivo, escolher ferramentas, executar ações, observar resultados e continuar | **Spring AI + Tool Calling + Memory + MCP + orchestration** |
+# Development roadmap
+
+Steps are implemented in this order. A later capability must not be started before the preceding
+step is complete and documented.
+
+| Step / capability | Status | AI capability | Technology |
+| --- | --- | --- | --- |
+| **1. Basic Chat** | Complete | Receive a question and generate an answer | **Spring AI + Ollama + Qwen** |
+| **2. Prompt Engineering** | Complete | Apply system prompts, instructions, templates, persona, style, and context | **Spring AI Prompt API** |
+| **3. Structured Output** | Next | Return structured objects instead of free text, such as JSON/Java DTOs | **Spring AI Structured Output** |
+| **4. Tool Calling** | Planned | Select controlled Java functions, services, or APIs | **Spring AI Tool Calling** |
+| **5. RAG** | Planned | Search project documents or data before answering | **Spring AI RAG + Embeddings** |
+| **6. Vector Database** | Planned | Store embeddings and perform semantic search | **PostgreSQL + pgvector** |
+| **7. Memory** | Planned | Retain conversation context and history | **Spring AI Chat Memory** |
+| **8. MCP** | Planned | Connect to tools and external sources through a standard protocol | **Spring AI MCP** |
+| **9. Multi-model / Multi-provider** | Planned | Switch between models and providers | **Spring AI + Ollama / OpenAI / Anthropic, etc.** |
+| **10. Agent** | Planned | Accept a goal, select tools, act, observe results, and continue | **Spring AI + Tool Calling + Memory + MCP + orchestration** |
+
+Completed-step details:
+
+- [Project initialization](initialization.md)
+- [Step 1 — Basic Chat](step-01-basic-chat.md)
+- [Step 2 — Prompt Engineering](step-02-prompt-engineering.md)
+
+[Documentation and project evolution](project-evolution.md) explains how these phases relate.

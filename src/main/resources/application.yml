@@ -36,3 +36,5 @@ app:
     prompts:
       system: classpath:/prompts/system.st
       user: classpath:/prompts/user.st
+      assistant-name: ${AI_ASSISTANT_NAME:Base Project Assistant}
+      response-style: ${AI_RESPONSE_STYLE:concise, practical, and explicit about uncertainty}

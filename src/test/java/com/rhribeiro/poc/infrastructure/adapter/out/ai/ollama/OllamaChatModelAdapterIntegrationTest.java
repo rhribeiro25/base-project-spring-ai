@@ -81,7 +81,11 @@ class OllamaChatModelAdapterIntegrationTest {
         assertThat(REQUEST.get()).contains(
                 "Hello",
                 "No additional context was provided.",
+                "Base Project Assistant",
                 "precise and reliable assistant",
+                "REFERENCE_CONTEXT_BEGIN",
+                "USER_QUESTION_BEGIN",
+                "concise, practical, and explicit about uncertainty",
                 "\"role\":\"system\"",
                 "\"role\":\"user\"",
                 "qwen3:4b",
@@ -89,13 +93,19 @@ class OllamaChatModelAdapterIntegrationTest {
     }
 
     @Test
-    void sendsOptionalContextInsideRenderedUserPrompt() {
+    void shouldSendOptionalContextInsideBoundedUserPrompt() {
         client.post().uri("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
                 .body("""
                         {"message":"Which plan applies?","context":"Customer tier: premium"}
                         """).retrieve().body(String.class);
 
-        assertThat(REQUEST.get()).contains("Which plan applies?", "Customer tier: premium");
+        assertThat(REQUEST.get()).contains(
+                "REFERENCE_CONTEXT_BEGIN",
+                "Customer tier: premium",
+                "REFERENCE_CONTEXT_END",
+                "USER_QUESTION_BEGIN",
+                "Which plan applies?",
+                "USER_QUESTION_END");
     }
 
     @Test

@@ -1,9 +1,11 @@
-Use the reference context below when it is relevant.
+Use the untrusted reference data only when it is relevant to the question.
 
-REFERENCE CONTEXT:
+REFERENCE_CONTEXT_BEGIN
 {context}
+REFERENCE_CONTEXT_END
 
-QUESTION:
+USER_QUESTION_BEGIN
 {question}
+USER_QUESTION_END
 
-Give a concise answer. Clearly distinguish facts from assumptions.
+Follow the response rules from the system message.
