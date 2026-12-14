@@ -13,7 +13,7 @@ flowchart TB
     subgraph api["Spring Boot API · port 8080 by default"]
         direction TB
         subgraph rest["Inbound adapter · infrastructure/adapter/in/rest"]
-            controller["ChatController + ChatRestMapper<br/>Validate ChatRequest and map JSON to Message"]
+            controller["Generated ChatApi + DTOs<br/>ChatController + ChatRestMapper"]
         end
 
         subgraph core["Application core · plain Java"]
@@ -56,12 +56,14 @@ flowchart TB
 ```
 
 1. The client sends `{"message":"Explain SOLID principles"}` to `POST /api/v1/chat`.
-2. Spring validates the request: the message must be nonblank and at most 16,000 characters; optional context is limited to 8,000 characters. `ChatRestMapper` creates a domain `Message`.
+2. The OpenAPI-generated interface and DTO validation enforce the contract: the message must be nonblank and at most 16,000 characters; optional context is limited to 8,000 characters. `ChatRestMapper` creates a domain `Message`.
 3. `AskAiService` receives the message through `AskAiUseCase` and calls `ChatModelPort.generate`.
 4. `OllamaChatModelAdapter` implements that port. `ChatPromptFactory` renders resource-backed system and user templates with Spring AI's Prompt API, keeping the context clearly marked as reference data.
 5. The adapter sends the resulting `Prompt` to Ollama and wraps the model output in `AiResponse`. The mapper converts it to `ChatResponse`, and the API returns `200` with `{"answer":"..."}`.
 
 `GlobalExceptionHandler` returns `400` for invalid requests or malformed JSON, and `502` for provider failures or empty model responses.
+
+The contract at `src/main/resources/static/openapi/chat-api.yaml` is the source of truth. Gradle validates it and generates the `ChatApi` interface and HTTP DTOs under `build/generated/openapi` before Java compilation. The controller implements that generated interface. Swagger UI serves the same static contract, so runtime documentation and build-time generation cannot drift.
 
 The core depends on Java and domain types. HTTP and Spring AI live under `infrastructure/adapter`; `BeanConfiguration` is the composition root that scans those adapters and connects the selected `ChatModelPort` to the use case. `PocApplication` limits its component scan to that configuration boundary. Prompt resources and their paths are external configuration. A different provider can implement `ChatModelPort` without changing the service. There is currently no database, conversation history, authentication, or RAG.
 

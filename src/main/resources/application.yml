@@ -26,6 +26,11 @@ management:
       exposure:
         include: health,info
 
+springdoc:
+  swagger-ui:
+    disable-swagger-default-url: true
+    url: /openapi/chat-api.yaml
+
 app:
   ai:
     prompts:

@@ -121,4 +121,18 @@ class OllamaChatModelAdapterIntegrationTest {
         assertThat(client.get().uri("/actuator/health").retrieve().body(String.class))
                 .contains("\"status\":\"UP\"");
     }
+
+    @Test
+    void servesSourceOpenApiContract() {
+        assertThat(client.get().uri("/openapi/chat-api.yaml").retrieve().body(String.class))
+                .contains("openapi: 3.0.3", "/api/v1/chat:", "ChatRequest:");
+    }
+
+    @Test
+    void exposesSwaggerUi() {
+        assertThat(client.get().uri("/swagger-ui/index.html").retrieve().body(String.class))
+                .contains("<title>Swagger UI</title>");
+        assertThat(client.get().uri("/v3/api-docs/swagger-config").retrieve().body(String.class))
+                .contains("\"url\":\"/openapi/chat-api.yaml\"");
+    }
 }

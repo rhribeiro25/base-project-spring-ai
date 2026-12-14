@@ -1,7 +1,9 @@
 package com.rhribeiro.poc.infrastructure.adapter.in.rest.error;
 
 import com.rhribeiro.poc.application.exception.AiProviderException;
-import java.time.Instant;
+import com.rhribeiro.poc.infrastructure.adapter.in.rest.generated.model.ApiError;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +33,6 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> error(HttpStatus status, String message, List<String> details) {
         return ResponseEntity.status(status)
-                .body(new ApiError(Instant.now(), status.value(), message, details));
+                .body(new ApiError(OffsetDateTime.now(ZoneOffset.UTC), status.value(), message, details));
     }
 }
