@@ -1,11 +1,11 @@
-package com.rhribeiro.poc.adapter.in.rest;
+package com.rhribeiro.poc.infrastructure.adapter.in.rest;
 
-import com.rhribeiro.poc.adapter.in.rest.mapper.ChatRestMapper;
 import com.rhribeiro.poc.application.exception.AiProviderException;
 import com.rhribeiro.poc.application.port.in.AskAiUseCase;
 import com.rhribeiro.poc.domain.model.AiResponse;
 import com.rhribeiro.poc.domain.model.Message;
-import com.rhribeiro.poc.infrastructure.exception.GlobalExceptionHandler;
+import com.rhribeiro.poc.infrastructure.adapter.in.rest.error.GlobalExceptionHandler;
+import com.rhribeiro.poc.infrastructure.adapter.in.rest.mapper.ChatRestMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +37,19 @@ class ChatControllerTest {
         verify(useCase).ask(new Message("Hello"));
     }
 
+    @Test
+    void mapsOptionalContextToDomain() throws Exception {
+        var message = new Message("Which plan applies?", "Customer tier: premium");
+        when(useCase.ask(message)).thenReturn(new AiResponse("The premium plan applies"));
+        mvc.perform(post("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"message":"Which plan applies?","context":"Customer tier: premium"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("The premium plan applies"));
+        verify(useCase).ask(message);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"message\":null}", "{\"message\":\" \"}", "{", ""})
     void rejectsInvalidRequestsBeforeCallingUseCase(String json) throws Exception {
@@ -49,6 +62,14 @@ class ChatControllerTest {
     void rejectsOversizedMessage() throws Exception {
         mvc.perform(post("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"message\":\"" + "a".repeat(16001) + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(useCase);
+    }
+
+    @Test
+    void rejectsOversizedContext() throws Exception {
+        mvc.perform(post("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Hello\",\"context\":\"" + "a".repeat(8001) + "\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(useCase);
     }

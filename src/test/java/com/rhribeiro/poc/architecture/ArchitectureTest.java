@@ -1,10 +1,13 @@
 package com.rhribeiro.poc.architecture;
 
+import com.rhribeiro.poc.application.port.out.ChatModelPort;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 @AnalyzeClasses(packages = "com.rhribeiro.poc", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -17,6 +20,23 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideOutsideOfPackages("..application..", "..domain..", "java..");
 
     @ArchTest
-    static final ArchRule adaptersDoNotDependOnInfrastructure = noClasses().that().resideInAPackage("..adapter..")
-            .should().dependOnClassesThat().resideInAnyPackage("..infrastructure..");
+    static final ArchRule inboundAdaptersDoNotDependOnOutboundAdapters = noClasses()
+            .that().resideInAPackage("..infrastructure.adapter.in..")
+            .should().dependOnClassesThat().resideInAPackage("..infrastructure.adapter.out..");
+
+    @ArchTest
+    static final ArchRule adaptersDoNotDependOnConfiguration = noClasses()
+            .that().resideInAPackage("..infrastructure.adapter..")
+            .should().dependOnClassesThat().resideInAPackage("..infrastructure.config..");
+
+    @ArchTest
+    static final ArchRule outboundAiAdaptersImplementTheApplicationPort = classes()
+            .that().resideInAPackage("..infrastructure.adapter.out.ai.ollama..")
+            .and().haveSimpleNameEndingWith("Adapter")
+            .should().implement(ChatModelPort.class);
+
+    @ArchTest
+    static final ArchRule topLevelPackagesAreFreeOfCycles = slices()
+            .matching("com.rhribeiro.poc.(*)..")
+            .should().beFreeOfCycles();
 }

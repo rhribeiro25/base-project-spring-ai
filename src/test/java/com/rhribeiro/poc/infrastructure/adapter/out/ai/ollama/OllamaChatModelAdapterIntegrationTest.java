@@ -1,4 +1,4 @@
-package com.rhribeiro.poc.adapter.out.ai.ollama;
+package com.rhribeiro.poc.infrastructure.adapter.out.ai.ollama;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -78,7 +78,24 @@ class OllamaChatModelAdapterIntegrationTest {
         String response = client.post().uri("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
                 .body("{\"message\":\"Hello\"}").retrieve().body(String.class);
         assertThat(response).contains("\"answer\":\"Hello Renan\"");
-        assertThat(REQUEST.get()).contains("Hello", "qwen3:4b", "\"stream\":false");
+        assertThat(REQUEST.get()).contains(
+                "Hello",
+                "No additional context was provided.",
+                "precise and reliable assistant",
+                "\"role\":\"system\"",
+                "\"role\":\"user\"",
+                "qwen3:4b",
+                "\"stream\":false");
+    }
+
+    @Test
+    void sendsOptionalContextInsideRenderedUserPrompt() {
+        client.post().uri("/api/v1/chat").contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"message":"Which plan applies?","context":"Customer tier: premium"}
+                        """).retrieve().body(String.class);
+
+        assertThat(REQUEST.get()).contains("Which plan applies?", "Customer tier: premium");
     }
 
     @Test
@@ -103,5 +120,19 @@ class OllamaChatModelAdapterIntegrationTest {
     void exposesApplicationHealth() {
         assertThat(client.get().uri("/actuator/health").retrieve().body(String.class))
                 .contains("\"status\":\"UP\"");
+    }
+
+    @Test
+    void servesSourceOpenApiContract() {
+        assertThat(client.get().uri("/openapi/chat-api.yaml").retrieve().body(String.class))
+                .contains("openapi: 3.0.3", "/api/v1/chat:", "ChatRequest:");
+    }
+
+    @Test
+    void exposesSwaggerUi() {
+        assertThat(client.get().uri("/swagger-ui/index.html").retrieve().body(String.class))
+                .contains("<title>Swagger UI</title>");
+        assertThat(client.get().uri("/v3/api-docs/swagger-config").retrieve().body(String.class))
+                .contains("\"url\":\"/openapi/chat-api.yaml\"");
     }
 }

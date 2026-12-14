@@ -25,3 +25,14 @@ management:
     web:
       exposure:
         include: health,info
+
+springdoc:
+  swagger-ui:
+    disable-swagger-default-url: true
+    url: /openapi/chat-api.yaml
+
+app:
+  ai:
+    prompts:
+      system: classpath:/prompts/system.st
+      user: classpath:/prompts/user.st
