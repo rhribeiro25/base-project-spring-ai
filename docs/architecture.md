@@ -58,7 +58,7 @@ flowchart TB
 1. The client sends `{"message":"Explain SOLID principles"}` to `POST /api/v1/chat`.
 2. The OpenAPI-generated interface and DTO validation enforce the contract: the message must be nonblank and at most 16,000 characters; optional context is limited to 8,000 characters. `ChatRestMapper` creates a domain `Message`.
 3. `AskAiService` receives the message through `AskAiUseCase` and calls `ChatModelPort.generate`.
-4. `OllamaChatModelAdapter` implements that port. `ChatPromptFactory` renders resource-backed system and user templates with Spring AI's Prompt API, keeping the context clearly marked as reference data.
+4. `OllamaChatModelAdapter` implements that port. `ChatPromptFactory` renders resource-backed system and user templates with Spring AI's Prompt API. The system message applies the configured persona, response style, instruction priority, and context-handling rules. The user message places untrusted context and the question inside separate explicit boundaries.
 5. The adapter sends the resulting `Prompt` to Ollama and wraps the model output in `AiResponse`. The mapper converts it to `ChatResponse`, and the API returns `200` with `{"answer":"..."}`.
 
 `GlobalExceptionHandler` returns `400` for invalid requests or malformed JSON, and `502` for provider failures or empty model responses.
