@@ -29,6 +29,9 @@ Make model instructions explicit, testable, configurable, and separate from user
 | Missing context is implicit | Missing context is represented in the user prompt |
 | Integration tests cover the chat path | Additional tests cover prompt composition and separation |
 
+The Step 1 endpoint, request fields, text response, provider abstraction, and error contract remain
+compatible. Step 2 changes how the prompt is built, not how existing clients call the API.
+
 ## Prompt construction flow
 
 ```mermaid
@@ -104,3 +107,9 @@ The wire contract remains compatible with Step 1: `message` is required and `con
 Prompt instructions reduce ambiguity but do not create a security boundary. Model output and
 reference context remain untrusted. Sensitive data and privileged actions require deterministic
 validation, authentication, and authorization in application code.
+
+## Evolution to Step 3
+
+Prompt Engineering controls the instructions sent to the model, but the normal chat operation still
+returns free-form text. [Step 3](step-03-structured-output.md) adds typed conversion and domain
+validation for consumers that need a predictable response shape.

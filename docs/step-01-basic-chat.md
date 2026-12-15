@@ -5,6 +5,22 @@
 Accept a question over HTTP, send it to a local language model, and return the generated answer as
 JSON.
 
+## Evolution from project initialization
+
+Initialization created a reproducible Java, Gradle, and Docker environment, but it did not yet
+provide the complete provider-independent chat flow. Step 1 turns that technical foundation into
+the first usable AI capability.
+
+| Initialization | Step 1 — Basic Chat |
+| --- | --- |
+| Provides the application and container foundation | Provides a usable question-and-answer capability |
+| Starts Spring Boot and Ollama | Connects them through Spring AI |
+| Focuses on repeatable startup | Adds domain values, use cases, ports, and adapters |
+| Verifies service health | Verifies chat behavior, errors, and architecture boundaries |
+
+The Docker startup model and Gradle build remain unchanged; Step 1 builds application behavior on
+top of them.
+
 ## Delivered behavior
 
 - `POST /api/v1/chat` endpoint;

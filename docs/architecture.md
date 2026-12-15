@@ -17,28 +17,28 @@ flowchart TB
         end
 
         subgraph core["Application core · plain Java"]
-            usecase["AskAiUseCase<br/>Input interface: ask"]
-            service["AskAiService<br/>Delegate the message to the model port"]
-            port["ChatModelPort<br/>Output interface: generate"]
-            domain["Domain values: Message and AiResponse<br/>Reject null or blank content"]
+            usecase["AskAiUseCase + AskStructuredAiUseCase<br/>Input interfaces"]
+            service["AskAiService + AskStructuredAiService<br/>Delegate messages to model ports"]
+            port["ChatModelPort + StructuredChatModelPort<br/>Output interfaces"]
+            domain["Message, AiResponse, StructuredAiResponse<br/>Enforce response invariants"]
         end
 
         subgraph outbound["Outbound adapters · infrastructure/adapter/out/ai"]
             prompt["ChatPromptFactory<br/>Render system + user templates with context"]
-            adapter["OllamaChatModelAdapter<br/>Convert provider failures to AiProviderException"]
+            adapter["Ollama text + structured adapters<br/>Convert provider failures to AiProviderException"]
             springai["Spring AI ChatClient<br/>Send Prompt and read answer"]
         end
 
-        wiring["BeanConfiguration<br/>Create AskAiService with ChatModelPort"]
+        wiring["BeanConfiguration<br/>Wire text and structured use cases to their ports"]
     end
 
     ollama["Ollama · port 11434<br/>Run qwen3:4b by default"]
 
-    client -->|"POST /api/v1/chat · message"| controller
-    controller -->|"ask(Message)"| usecase
+    client -->|"POST /api/v1/chat or /structured"| controller
+    controller -->|"ask or askStructured"| usecase
     service -. implements .-> usecase
     usecase -->|"handled by"| service
-    service -->|"generate(Message)"| port
+    service -->|"generate or generateStructured"| port
     adapter -. implements .-> port
     port -->|"handled by"| adapter
     adapter --> prompt
@@ -61,11 +61,22 @@ flowchart TB
 4. `OllamaChatModelAdapter` implements that port. `ChatPromptFactory` renders resource-backed system and user templates with Spring AI's Prompt API. The system message applies the configured persona, response style, instruction priority, and context-handling rules. The user message places untrusted context and the question inside separate explicit boundaries.
 5. The adapter sends the resulting `Prompt` to Ollama and wraps the model output in `AiResponse`. The mapper converts it to `ChatResponse`, and the API returns `200` with `{"answer":"..."}`.
 
+The dedicated `OllamaStructuredChatModelAdapter` follows the same request path, but calls Spring AI's
+`.entity(StructuredModelResponse.class)` conversion. The adapter maps that provider-facing type to
+`StructuredAiResponse`, whose invariants require a nonblank answer and 1–10 nonblank key points.
+The REST mapper then creates the OpenAPI-generated `StructuredChatResponse`. Conversion or invariant
+failures are translated to the same safe `502` contract as other provider failures.
+
 `GlobalExceptionHandler` returns `400` for invalid requests or malformed JSON, and `502` for provider failures or empty model responses.
 
 The contract at `src/main/resources/static/openapi/chat-api.yaml` is the source of truth. Gradle validates it and generates the `ChatApi` interface and HTTP DTOs under `build/generated/openapi` before Java compilation. The controller implements that generated interface. Swagger UI serves the same static contract, so runtime documentation and build-time generation cannot drift.
 
-The core depends on Java and domain types. HTTP and Spring AI live under `infrastructure/adapter`; `BeanConfiguration` is the composition root that scans those adapters and connects the selected `ChatModelPort` to the use case. `PocApplication` limits its component scan to that configuration boundary. Prompt resources and their paths are external configuration. A different provider can implement `ChatModelPort` without changing the service. There is currently no database, conversation history, authentication, or RAG.
+The core depends on Java and domain types. HTTP and Spring AI live under `infrastructure/adapter`;
+`BeanConfiguration` is the composition root that scans those adapters and connects both model ports
+to their use cases. `PocApplication` limits its component scan to that configuration boundary.
+Prompt resources and their paths are external configuration. A different provider can implement
+either model port without changing the corresponding service. There is currently no database,
+conversation history, authentication, or RAG.
 
 ## How Docker starts the project
 
@@ -87,4 +98,10 @@ flowchart LR
 
 The app image is built and tested with JDK 25, then runs on JRE 25. Compose publishes the API on `127.0.0.1:8080` by default and Ollama on `127.0.0.1:11434`. The health endpoint checks the application; a chat request also checks model availability.
 
-Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ChatController.java), [service](../src/main/java/com/rhribeiro/poc/application/service/AskAiService.java), [prompt factory](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/prompt/ChatPromptFactory.java), [Ollama adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaChatModelAdapter.java), and [Docker Compose](../docker-compose.yml).
+Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ChatController.java),
+[text service](../src/main/java/com/rhribeiro/poc/application/service/AskAiService.java),
+[structured service](../src/main/java/com/rhribeiro/poc/application/service/AskStructuredAiService.java),
+[prompt factory](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/prompt/ChatPromptFactory.java),
+[text adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaChatModelAdapter.java),
+[structured adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaStructuredChatModelAdapter.java),
+and [Docker Compose](../docker-compose.yml).
