@@ -2,6 +2,9 @@ spring:
   application:
     name: base-project-spring-ai
   ai:
+    model:
+      chat: ollama
+      embedding: ollama
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       init:
@@ -10,6 +13,9 @@ spring:
         options:
           model: ${OLLAMA_MODEL:qwen3:4b}
           temperature: 0.2
+      embedding:
+        options:
+          model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
     retry:
       max-attempts: 1
   http:
@@ -38,3 +44,9 @@ app:
       user: classpath:/prompts/user.st
       assistant-name: ${AI_ASSISTANT_NAME:Base Project Assistant}
       response-style: ${AI_RESPONSE_STYLE:concise, practical, and explicit about uncertainty}
+    rag:
+      top-k: ${RAG_TOP_K:6}
+      similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.7}
+      prompts:
+        system: classpath:/prompts/rag-system.st
+        user: classpath:/prompts/rag-user.st

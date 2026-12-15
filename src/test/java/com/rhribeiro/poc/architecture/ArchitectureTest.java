@@ -1,6 +1,8 @@
 package com.rhribeiro.poc.architecture;
 
 import com.rhribeiro.poc.application.port.out.ChatModelPort;
+import com.rhribeiro.poc.application.port.out.KnowledgeStorePort;
+import com.rhribeiro.poc.application.port.out.RagModelPort;
 import com.rhribeiro.poc.application.port.out.StructuredChatModelPort;
 import com.rhribeiro.poc.application.port.out.ToolCallingChatModelPort;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -37,7 +39,13 @@ class ArchitectureTest {
             .and().haveSimpleNameEndingWith("Adapter")
             .should().implement(ChatModelPort.class)
             .orShould().implement(StructuredChatModelPort.class)
-            .orShould().implement(ToolCallingChatModelPort.class);
+            .orShould().implement(ToolCallingChatModelPort.class)
+            .orShould().implement(RagModelPort.class);
+
+    @ArchTest
+    static final ArchRule knowledgeStoreAdaptersImplementTheApplicationPort = classes()
+            .that().haveSimpleNameEndingWith("KnowledgeStoreAdapter")
+            .should().implement(KnowledgeStorePort.class);
 
     @ArchTest
     static final ArchRule topLevelPackagesAreFreeOfCycles = slices()

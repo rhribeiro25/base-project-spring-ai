@@ -8,9 +8,8 @@ The API follows an OpenAPI-first workflow. The source of truth is
 Before Java compilation, Gradle:
 
 1. validates the OpenAPI document;
-2. generates `ChatApi`, `ToolCallingApi`, `ChatRequest`, `ChatResponse`,
-   `StructuredChatResponse`, and `ApiError`;
-3. compiles `ChatController` against the generated interface;
+2. generates `ChatApi`, `ToolCallingApi`, `RagApi`, and their request/response DTOs;
+3. compiles the controllers against the generated interfaces;
 4. makes the same YAML document available to Swagger UI.
 
 Generated sources are written under `build/generated/openapi` and are not committed.
@@ -41,9 +40,21 @@ Responses:
 - `502`: provider failure, invalid provider response, or output that cannot be converted to the
   required structure.
 
+RAG operations:
+
+- `POST /api/v1/rag/documents` accepts a safe `source` identifier and 50–100,000 characters of
+  plain-text `content`, then returns `201` with the source and generated chunk count;
+- `POST /api/v1/rag/ask` accepts a nonblank `question` of at most 16,000 characters, then returns
+  `200` with the grounded `answer` and unique retrieved `sources`;
+- both operations use the existing generated `ApiError` shape for `400` and `502` responses.
+
 Prompt Engineering changed the descriptions in the contract but did not change its fields, so Step
 1 clients remain compatible. Step 3 is additive: it introduces `StructuredChatResponse` and a new
 operation without changing the existing request or response schemas.
 
 Step 4 adds `ToolCallingApi` and `/api/v1/chat/tools` without changing the existing operations. The
-OpenAPI document is version `1.2.0` for this additive contract evolution.
+OpenAPI document was version `1.2.0` for that additive contract evolution.
+
+Step 5 adds `RagApi`, `RagDocumentRequest`, `RagIngestionResponse`, `RagQuestionRequest`, and
+`RagAnswerResponse` without changing earlier schemas or operations. The OpenAPI document is version
+`1.3.0`.

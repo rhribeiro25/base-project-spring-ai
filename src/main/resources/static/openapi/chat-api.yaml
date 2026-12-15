@@ -1,13 +1,14 @@
 openapi: 3.0.3
 info:
   title: Spring AI Chat API
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Sends a question and optional untrusted reference context to the configured AI model.
     The application uses separate system and user prompts, with a configurable assistant
     persona and response style. Clients can request either a free-form text answer or a typed
     answer containing a direct response and key points. A dedicated operation can also let the
-    model call a bounded set of read-only application tools.
+    model call a bounded set of read-only application tools. RAG operations can ingest text and
+    answer questions from semantically retrieved source chunks.
 servers:
   - url: /
 tags:
@@ -15,6 +16,8 @@ tags:
     description: Generate free-form or structured answers with the configured AI model.
   - name: Tool Calling
     description: Generate answers that may use explicitly exposed read-only Java tools.
+  - name: RAG
+    description: Ingest text documents and generate grounded answers with source identifiers.
 paths:
   /api/v1/chat:
     post:
@@ -120,6 +123,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/rag/documents:
+    post:
+      tags:
+        - RAG
+      operationId: ingestDocument
+      summary: Ingest a text document for retrieval
+      description: >-
+        Splits a bounded text document into chunks, embeds the chunks, and stores them in the
+        process-local vector store. Re-ingesting the same source replaces its previous chunks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RagDocumentRequest'
+      responses:
+        '201':
+          description: Document ingested successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RagIngestionResponse'
+        '400':
+          description: Invalid document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: Embedding provider or vector-store failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/rag/ask:
+    post:
+      tags:
+        - RAG
+      operationId: askRag
+      summary: Ask a question grounded in indexed documents
+      description: >-
+        Retrieves semantically relevant chunks and asks the model to answer only from that
+        untrusted context. Returns source identifiers derived from the retrieved chunks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RagQuestionRequest'
+      responses:
+        '200':
+          description: Grounded answer, or a deterministic insufficient-sources response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RagAnswerResponse'
+        '400':
+          description: Invalid question
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: Embedding, retrieval, or AI provider failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   schemas:
     ChatRequest:
@@ -181,6 +252,78 @@ components:
           example:
             - Single Responsibility keeps each type focused.
             - Dependency Inversion keeps policy independent of implementation details.
+    RagDocumentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - content
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._:/ -]*$'
+          description: Stable source identifier returned with grounded answers.
+          example: refund-policy.md
+        content:
+          type: string
+          minLength: 50
+          maxLength: 100000
+          pattern: '(?s).*\S.*'
+          description: Plain-text document content to split, embed, and index.
+          example: Customers may request a refund within 30 days of purchase when they provide a valid receipt.
+    RagIngestionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - chunks
+      properties:
+        source:
+          type: string
+          minLength: 1
+        chunks:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of chunks embedded and stored for the source.
+          example: 3
+    RagQuestionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 16000
+          pattern: '.*\S.*'
+          description: Question to answer from semantically retrieved indexed content.
+          example: How long is the refund window?
+    RagAnswerResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - answer
+        - sources
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          pattern: '(?s).*\S.*'
+          description: Answer grounded in retrieved chunks, or an insufficient-sources message.
+          example: The refund window is 30 days from purchase.
+        sources:
+          type: array
+          uniqueItems: true
+          description: Stable identifiers of the chunks used as grounding context.
+          items:
+            type: string
+            minLength: 1
+          example:
+            - refund-policy.md
     ApiError:
       type: object
       additionalProperties: false
