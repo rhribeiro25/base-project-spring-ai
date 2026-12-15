@@ -13,20 +13,21 @@ flowchart TB
     subgraph api["Spring Boot API · port 8080 by default"]
         direction TB
         subgraph rest["Inbound adapter · infrastructure/adapter/in/rest"]
-            controller["Generated ChatApi + DTOs<br/>ChatController + ChatRestMapper"]
+            controller["Generated ChatApi + ToolCallingApi + DTOs<br/>Controllers + ChatRestMapper"]
         end
 
         subgraph core["Application core · plain Java"]
-            usecase["AskAiUseCase + AskStructuredAiUseCase<br/>Input interfaces"]
-            service["AskAiService + AskStructuredAiService<br/>Delegate messages to model ports"]
-            port["ChatModelPort + StructuredChatModelPort<br/>Output interfaces"]
-            domain["Message, AiResponse, StructuredAiResponse<br/>Enforce response invariants"]
+            usecase["Text + structured + tool-calling use cases<br/>Input interfaces"]
+            service["Three focused application services<br/>Delegate messages to model ports"]
+            port["Text + structured + tool-calling model ports<br/>Output interfaces"]
+            domain["Messages, responses, arithmetic operation<br/>Enforce domain invariants"]
         end
 
         subgraph outbound["Outbound adapters · infrastructure/adapter/out/ai"]
             prompt["ChatPromptFactory<br/>Render system + user templates with context"]
-            adapter["Ollama text + structured adapters<br/>Convert provider failures to AiProviderException"]
+            adapter["Ollama text + structured + tool adapters<br/>Convert provider failures to AiProviderException"]
             springai["Spring AI ChatClient<br/>Send Prompt and read answer"]
+            tools["ReadOnlyAssistantTools<br/>Arithmetic + current date"]
         end
 
         wiring["BeanConfiguration<br/>Wire text and structured use cases to their ports"]
@@ -34,7 +35,7 @@ flowchart TB
 
     ollama["Ollama · port 11434<br/>Run qwen3:4b by default"]
 
-    client -->|"POST /api/v1/chat or /structured"| controller
+    client -->|"POST text, structured, or tools endpoint"| controller
     controller -->|"ask or askStructured"| usecase
     service -. implements .-> usecase
     usecase -->|"handled by"| service
@@ -44,13 +45,15 @@ flowchart TB
     adapter --> prompt
     prompt -->|"Prompt: system + user"| springai
     springai -->|"HTTP"| ollama
+    springai -->|"selected tool call"| tools
+    tools -->|"bounded result"| springai
     service -. "uses domain values" .-> domain
     wiring -. "wires" .-> service
 
     classDef boundary fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef application fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef external fill:#fef3c7,stroke:#b45309,color:#78350f
-    class controller,prompt,adapter,springai boundary
+    class controller,prompt,adapter,springai,tools boundary
     class usecase,service,port,domain application
     class client,ollama external
 ```
@@ -66,6 +69,11 @@ The dedicated `OllamaStructuredChatModelAdapter` follows the same request path, 
 `StructuredAiResponse`, whose invariants require a nonblank answer and 1–10 nonblank key points.
 The REST mapper then creates the OpenAPI-generated `StructuredChatResponse`. Conversion or invariant
 failures are translated to the same safe `502` contract as other provider failures.
+
+The tool-calling operation uses a third dedicated adapter and `ChatClient`. Tools are registered
+only for that call. Spring AI's `ToolCallingAdvisor` manages the model → tool → model loop, while
+`ReadOnlyAssistantTools` exposes bounded arithmetic and current-date functions. The normal and
+structured operations send no callable tool definitions.
 
 `GlobalExceptionHandler` returns `400` for invalid requests or malformed JSON, and `502` for provider failures or empty model responses.
 
@@ -104,4 +112,7 @@ Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/a
 [prompt factory](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/prompt/ChatPromptFactory.java),
 [text adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaChatModelAdapter.java),
 [structured adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaStructuredChatModelAdapter.java),
+[tool-calling controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ToolCallingController.java),
+[tool-calling adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaToolCallingChatModelAdapter.java),
+[read-only tools](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/tool/ReadOnlyAssistantTools.java),
 and [Docker Compose](../docker-compose.yml).

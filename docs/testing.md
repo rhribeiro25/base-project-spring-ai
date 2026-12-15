@@ -32,6 +32,8 @@ The suite covers:
 - untrusted context and question boundaries;
 - structured model-output conversion and domain invariants;
 - malformed structured output translation to a safe `502` response;
+- deterministic arithmetic and date tool behavior, including rejected inputs;
+- the complete fake-Ollama tool-call loop and endpoint tool isolation;
 - hexagonal dependency rules with ArchUnit;
 - Spring AI integration against a test HTTP server that simulates Ollama.
 

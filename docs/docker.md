@@ -51,11 +51,15 @@ curl -i http://localhost:8080/api/v1/chat \
 curl -i http://localhost:8080/api/v1/chat/structured \
   -H 'Content-Type: application/json' \
   -d '{"message":"Explain SOLID in two key points."}'
+curl -i http://localhost:8080/api/v1/chat/tools \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"What is 12.5 multiplied by 4?"}'
 ```
 
 The health endpoint verifies the API. A successful text or structured chat request additionally
 verifies the complete application-to-Ollama path. The structured request also verifies model-output
-conversion into the typed response.
+conversion into the typed response. The tool request verifies the two-model-call lifecycle around a
+local Java tool execution.
 
 The latest local verification found `qwen3:4b` loaded, the application health status `UP`, and a
 successful model-generated chat response.

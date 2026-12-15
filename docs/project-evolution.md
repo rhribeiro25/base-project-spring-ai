@@ -12,11 +12,12 @@ previous one without moving provider or transport concerns into the application 
 | OpenAPI-first enhancement | Contract generates the HTTP interface and DTOs | [OpenAPI and Swagger](openapi.md) |
 | Step 2 — Prompt Engineering | Structured prompts, configurable persona/style, and delimited context | [Step 2](step-02-prompt-engineering.md) |
 | Step 3 — Structured Output | Model output is converted into a validated Java domain object and generated API DTO | [Step 3](step-03-structured-output.md) |
+| Step 4 — Tool Calling | Model can select bounded read-only Java functions and use their results | [Step 4](step-04-tool-calling.md) |
 
 The key behavioral evolution is:
 
 ```text
-Initialization → Basic chat → Generated API contract → Controlled prompts → Typed model output
+Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools
 ```
 
 Step 1 established reliable question-and-answer transport. Step 2 retained that contract and added
@@ -25,6 +26,10 @@ untrusted context from the user question.
 
 Step 3 keeps both earlier endpoints and behaviors intact while adding an operation for callers that
 need a predictable response shape instead of free-form text.
+
+Step 4 adds a separate endpoint where the model can request explicitly registered read-only tools.
+The framework executes the selected Java method and returns its result to the model before the final
+answer is generated.
 
 ## Supporting documentation
 

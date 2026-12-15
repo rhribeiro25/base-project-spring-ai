@@ -144,5 +144,5 @@ validation appropriate to their risk.
 
 ## Evolution to Step 4
 
-Structured Output gives downstream code a typed result. [Step 4](development-steps.md) will add Tool
+Structured Output gives downstream code a typed result. [Step 4](step-04-tool-calling.md) adds Tool
 Calling so the model can select explicitly exposed, controlled application functions.

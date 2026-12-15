@@ -3,7 +3,7 @@
 A REST chat API built with Java 25, Spring Boot, Spring AI, Ollama, and Qwen. Clients submit a
 question with optional reference context. The application validates the request, builds separate
 system and user messages, calls the local model, and returns either a text answer or a typed answer
-with key points.
+with key points. A dedicated endpoint can let the model invoke explicitly exposed read-only tools.
 
 The project uses hexagonal architecture and an OpenAPI-first HTTP contract. Gradle validates the
 contract and generates the API interface and DTOs before compiling the application.
@@ -39,6 +39,14 @@ curl -i http://localhost:8080/api/v1/chat/structured \
   -d '{"message":"Explain SOLID principles"}'
 ```
 
+Allow the model to use read-only tools:
+
+```bash
+curl -i http://localhost:8080/api/v1/chat/tools \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"What is 12.5 multiplied by 4?"}'
+```
+
 Stop the services while preserving the downloaded model:
 
 ```bash
@@ -52,6 +60,7 @@ make down
 - [Step 1 — Basic Chat](docs/step-01-basic-chat.md)
 - [Step 2 — Prompt Engineering](docs/step-02-prompt-engineering.md)
 - [Step 3 — Structured Output](docs/step-03-structured-output.md)
+- [Step 4 — Tool Calling](docs/step-04-tool-calling.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -95,6 +104,6 @@ the architectural rules, and creates the executable JAR.
 
 ## Current scope
 
-Basic Chat, Prompt Engineering, and Structured Output are complete. Tool Calling is the next
-roadmap step. The application currently has no authentication, persistence, conversation memory,
-RAG, or privileged LLM-controlled actions.
+Basic Chat, Prompt Engineering, Structured Output, and read-only Tool Calling are complete. RAG is
+the next roadmap step. The application currently has no authentication, persistence, conversation
+memory, RAG, external side-effecting tools, or privileged LLM-controlled actions.
