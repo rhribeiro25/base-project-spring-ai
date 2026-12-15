@@ -91,7 +91,8 @@ class OllamaChatModelAdapterIntegrationTest {
                 "\"role\":\"system\"",
                 "\"role\":\"user\"",
                 "qwen3:4b",
-                "\"stream\":false");
+                "\"stream\":false",
+                "\"tools\":[]");
     }
 
     @Test
@@ -124,6 +125,7 @@ class OllamaChatModelAdapterIntegrationTest {
                 .contains("\"answer\":\"SOLID improves maintainability\"")
                 .contains("\"keyPoints\":[\"Keep responsibilities focused\",\"Depend on abstractions\"]");
         assertThat(REQUEST.get()).contains("answer", "keyPoints", "JSON");
+        assertThat(REQUEST.get()).contains("\"tools\":[]");
     }
 
     @Test

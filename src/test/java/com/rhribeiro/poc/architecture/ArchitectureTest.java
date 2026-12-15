@@ -2,6 +2,7 @@ package com.rhribeiro.poc.architecture;
 
 import com.rhribeiro.poc.application.port.out.ChatModelPort;
 import com.rhribeiro.poc.application.port.out.StructuredChatModelPort;
+import com.rhribeiro.poc.application.port.out.ToolCallingChatModelPort;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -35,7 +36,8 @@ class ArchitectureTest {
             .that().resideInAPackage("..infrastructure.adapter.out.ai.ollama..")
             .and().haveSimpleNameEndingWith("Adapter")
             .should().implement(ChatModelPort.class)
-            .orShould().implement(StructuredChatModelPort.class);
+            .orShould().implement(StructuredChatModelPort.class)
+            .orShould().implement(ToolCallingChatModelPort.class);
 
     @ArchTest
     static final ArchRule topLevelPackagesAreFreeOfCycles = slices()

@@ -1,17 +1,20 @@
 openapi: 3.0.3
 info:
   title: Spring AI Chat API
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Sends a question and optional untrusted reference context to the configured AI model.
     The application uses separate system and user prompts, with a configurable assistant
     persona and response style. Clients can request either a free-form text answer or a typed
-    answer containing a direct response and key points.
+    answer containing a direct response and key points. A dedicated operation can also let the
+    model call a bounded set of read-only application tools.
 servers:
   - url: /
 tags:
   - name: Chat
     description: Generate free-form or structured answers with the configured AI model.
+  - name: Tool Calling
+    description: Generate answers that may use explicitly exposed read-only Java tools.
 paths:
   /api/v1/chat:
     post:
@@ -78,6 +81,41 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '502':
           description: AI provider failure or output that cannot be converted to the required structure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/chat/tools:
+    post:
+      tags:
+        - Tool Calling
+      operationId: chatWithTools
+      summary: Generate an answer with read-only tools
+      description: >-
+        Makes bounded arithmetic and current-date tools available to the model for this request.
+        Tools are read-only, run inside the application, and are not available to the normal or
+        structured chat operations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Answer generated successfully, with tools invoked when selected by the model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: AI provider or tool-calling lifecycle failure
           content:
             application/json:
               schema:

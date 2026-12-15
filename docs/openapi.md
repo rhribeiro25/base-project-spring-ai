@@ -8,7 +8,8 @@ The API follows an OpenAPI-first workflow. The source of truth is
 Before Java compilation, Gradle:
 
 1. validates the OpenAPI document;
-2. generates `ChatApi`, `ChatRequest`, `ChatResponse`, `StructuredChatResponse`, and `ApiError`;
+2. generates `ChatApi`, `ToolCallingApi`, `ChatRequest`, `ChatResponse`,
+   `StructuredChatResponse`, and `ApiError`;
 3. compiles `ChatController` against the generated interface;
 4. makes the same YAML document available to Swagger UI.
 
@@ -26,7 +27,7 @@ Generated sources are written under `build/generated/openapi` and are not commit
 
 ## Current contract
 
-Both `POST /api/v1/chat` and `POST /api/v1/chat/structured` accept:
+All three chat operations accept the same `ChatRequest`:
 
 - required nonblank `message`, at most 16,000 characters;
 - optional nullable `context`, at most 8,000 characters.
@@ -35,6 +36,7 @@ Responses:
 
 - `200` from `/api/v1/chat`: generated text `answer`;
 - `200` from `/api/v1/chat/structured`: generated `answer` and 1–10 `keyPoints`;
+- `200` from `/api/v1/chat/tools`: generated text `answer`, after optional read-only tool calls;
 - `400`: invalid request body;
 - `502`: provider failure, invalid provider response, or output that cannot be converted to the
   required structure.
@@ -43,4 +45,5 @@ Prompt Engineering changed the descriptions in the contract but did not change i
 1 clients remain compatible. Step 3 is additive: it introduces `StructuredChatResponse` and a new
 operation without changing the existing request or response schemas.
 
-The OpenAPI document is version `1.1.0` for this additive contract evolution.
+Step 4 adds `ToolCallingApi` and `/api/v1/chat/tools` without changing the existing operations. The
+OpenAPI document is version `1.2.0` for this additive contract evolution.
