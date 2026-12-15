@@ -13,11 +13,12 @@ previous one without moving provider or transport concerns into the application 
 | Step 2 — Prompt Engineering | Structured prompts, configurable persona/style, and delimited context | [Step 2](step-02-prompt-engineering.md) |
 | Step 3 — Structured Output | Model output is converted into a validated Java domain object and generated API DTO | [Step 3](step-03-structured-output.md) |
 | Step 4 — Tool Calling | Model can select bounded read-only Java functions and use their results | [Step 4](step-04-tool-calling.md) |
+| Step 5 — RAG | Questions retrieve semantically relevant chunks before grounded generation | [Step 5](step-05-rag.md) |
 
 The key behavioral evolution is:
 
 ```text
-Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools
+Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools → RAG
 ```
 
 Step 1 established reliable question-and-answer transport. Step 2 retained that contract and added
@@ -30,6 +31,10 @@ need a predictable response shape instead of free-form text.
 Step 4 adds a separate endpoint where the model can request explicitly registered read-only tools.
 The framework executes the selected Java method and returns its result to the model before the final
 answer is generated.
+
+Step 5 adds document ingestion, chunking, Ollama embeddings, semantic retrieval, grounded prompts,
+and deterministic source attribution. Its vector index is deliberately process-local so the RAG
+flow can be studied separately from database persistence, which belongs to Step 6.
 
 ## Supporting documentation
 

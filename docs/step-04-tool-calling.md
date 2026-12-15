@@ -146,3 +146,7 @@ exist and must independently authorize any future side effect.
 Tool Calling lets the model request deterministic functions. Step 5 will add RAG so answers can use
 project-owned documents and data retrieved before generation, without exposing those retrieval
 internals as arbitrary tools.
+
+Step 5 is now implemented and documented in
+[Step 5 — Retrieval-Augmented Generation](step-05-rag.md). It preserves this tool boundary and adds
+application-controlled retrieval before a separate grounded generation flow.

@@ -4,6 +4,8 @@ A REST chat API built with Java 25, Spring Boot, Spring AI, Ollama, and Qwen. Cl
 question with optional reference context. The application validates the request, builds separate
 system and user messages, calls the local model, and returns either a text answer or a typed answer
 with key points. A dedicated endpoint can let the model invoke explicitly exposed read-only tools.
+The RAG endpoints can ingest project knowledge and answer questions from semantically retrieved
+chunks while returning the sources used.
 
 The project uses hexagonal architecture and an OpenAPI-first HTTP contract. Gradle validates the
 contract and generates the API interface and DTOs before compiling the application.
@@ -47,6 +49,18 @@ curl -i http://localhost:8080/api/v1/chat/tools \
   -d '{"message":"What is 12.5 multiplied by 4?"}'
 ```
 
+Ingest knowledge and ask a grounded question:
+
+```bash
+curl -i http://localhost:8080/api/v1/rag/documents \
+  -H 'Content-Type: application/json' \
+  -d '{"source":"refund-policy","content":"Refund requests are accepted within 30 days when the original receipt is available."}'
+
+curl -i http://localhost:8080/api/v1/rag/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"How long do I have to request a refund?"}'
+```
+
 Stop the services while preserving the downloaded model:
 
 ```bash
@@ -61,6 +75,7 @@ make down
 - [Step 2 — Prompt Engineering](docs/step-02-prompt-engineering.md)
 - [Step 3 — Structured Output](docs/step-03-structured-output.md)
 - [Step 4 — Tool Calling](docs/step-04-tool-calling.md)
+- [Step 5 — Retrieval-Augmented Generation](docs/step-05-rag.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -87,9 +102,12 @@ make down
 | --- | --- | --- |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server address |
 | `OLLAMA_MODEL` | `qwen3:4b` | Model used by the API and Docker initializer |
+| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | Model used to embed documents and questions |
 | `SERVER_PORT` | `8080` | Application HTTP port |
 | `AI_ASSISTANT_NAME` | `Base Project Assistant` | Persona used in the system prompt |
 | `AI_RESPONSE_STYLE` | `concise, practical, and explicit about uncertainty` | Required answer style |
+| `RAG_TOP_K` | `6` | Maximum chunks retrieved for a grounded question |
+| `RAG_SIMILARITY_THRESHOLD` | `0.7` | Minimum vector similarity accepted for retrieval |
 
 ## Build
 
@@ -104,6 +122,7 @@ the architectural rules, and creates the executable JAR.
 
 ## Current scope
 
-Basic Chat, Prompt Engineering, Structured Output, and read-only Tool Calling are complete. RAG is
-the next roadmap step. The application currently has no authentication, persistence, conversation
-memory, RAG, external side-effecting tools, or privileged LLM-controlled actions.
+Basic Chat, Prompt Engineering, Structured Output, read-only Tool Calling, and process-local RAG are
+complete. PostgreSQL with pgvector is the next roadmap step. The application currently has no
+authentication, durable knowledge persistence, conversation memory, external side-effecting tools,
+or privileged LLM-controlled actions.

@@ -20,20 +20,23 @@ services:
     image: curlimages/curl:8.18.0@sha256:d94d07ba9e7d6de898b6d96c1a072f6f8266c687af78a74f380087a0addf5d17
     environment:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
       NO_PROXY: "localhost,127.0.0.1,::1,ollama"
       no_proxy: "localhost,127.0.0.1,::1,ollama"
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        case "$$OLLAMA_MODEL" in
-          ''|*[!a-zA-Z0-9._:/-]*) echo "Invalid OLLAMA_MODEL" >&2; exit 1 ;;
-        esac
-        response=$$(curl --fail --silent --show-error --connect-timeout 10 \
-          http://ollama:11434/api/pull \
-          -H 'Content-Type: application/json' \
-          --data "{\"model\":\"$$OLLAMA_MODEL\",\"stream\":false}")
-        printf '%s' "$$response" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"success"'
-        echo "Model $$OLLAMA_MODEL ready"
+        for model in "$$OLLAMA_MODEL" "$$OLLAMA_EMBEDDING_MODEL"; do
+          case "$$model" in
+            ''|*[!a-zA-Z0-9._:/-]*) echo "Invalid Ollama model name" >&2; exit 1 ;;
+          esac
+          response=$$(curl --fail --silent --show-error --connect-timeout 10 \
+            http://ollama:11434/api/pull \
+            -H 'Content-Type: application/json' \
+            --data "{\"model\":\"$$model\",\"stream\":false}")
+          printf '%s' "$$response" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"success"'
+          echo "Model $$model ready"
+        done
     depends_on:
       ollama:
         condition: service_healthy
@@ -45,6 +48,9 @@ services:
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      RAG_TOP_K: ${RAG_TOP_K:-6}
+      RAG_SIMILARITY_THRESHOLD: ${RAG_SIMILARITY_THRESHOLD:-0.7}
       SERVER_PORT: "8080"
       NO_PROXY: "localhost,127.0.0.1,::1,ollama"
       no_proxy: "localhost,127.0.0.1,::1,ollama"
