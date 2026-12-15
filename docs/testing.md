@@ -30,6 +30,8 @@ The suite covers:
 - static contract availability and Swagger UI configuration;
 - system and user prompt rendering;
 - untrusted context and question boundaries;
+- structured model-output conversion and domain invariants;
+- malformed structured output translation to a safe `502` response;
 - hexagonal dependency rules with ArchUnit;
 - Spring AI integration against a test HTTP server that simulates Ollama.
 

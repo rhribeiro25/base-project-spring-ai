@@ -1,6 +1,7 @@
 package com.rhribeiro.poc.architecture;
 
 import com.rhribeiro.poc.application.port.out.ChatModelPort;
+import com.rhribeiro.poc.application.port.out.StructuredChatModelPort;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -30,10 +31,11 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAPackage("..infrastructure.config..");
 
     @ArchTest
-    static final ArchRule outboundAiAdaptersImplementTheApplicationPort = classes()
+    static final ArchRule outboundAiAdaptersImplementAnApplicationPort = classes()
             .that().resideInAPackage("..infrastructure.adapter.out.ai.ollama..")
             .and().haveSimpleNameEndingWith("Adapter")
-            .should().implement(ChatModelPort.class);
+            .should().implement(ChatModelPort.class)
+            .orShould().implement(StructuredChatModelPort.class);
 
     @ArchTest
     static final ArchRule topLevelPackagesAreFreeOfCycles = slices()

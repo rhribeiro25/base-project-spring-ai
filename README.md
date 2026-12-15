@@ -2,7 +2,8 @@
 
 A REST chat API built with Java 25, Spring Boot, Spring AI, Ollama, and Qwen. Clients submit a
 question with optional reference context. The application validates the request, builds separate
-system and user messages, calls the local model, and returns a JSON answer.
+system and user messages, calls the local model, and returns either a text answer or a typed answer
+with key points.
 
 The project uses hexagonal architecture and an OpenAPI-first HTTP contract. Gradle validates the
 contract and generates the API interface and DTOs before compiling the application.
@@ -30,6 +31,14 @@ curl -i http://localhost:8080/api/v1/chat \
   -d '{"message":"Explain SOLID principles"}'
 ```
 
+Request a typed answer:
+
+```bash
+curl -i http://localhost:8080/api/v1/chat/structured \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Explain SOLID principles"}'
+```
+
 Stop the services while preserving the downloaded model:
 
 ```bash
@@ -42,6 +51,7 @@ make down
 - [Project initialization](docs/initialization.md)
 - [Step 1 — Basic Chat](docs/step-01-basic-chat.md)
 - [Step 2 — Prompt Engineering](docs/step-02-prompt-engineering.md)
+- [Step 3 — Structured Output](docs/step-03-structured-output.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -85,6 +95,6 @@ the architectural rules, and creates the executable JAR.
 
 ## Current scope
 
-Basic Chat and Prompt Engineering are complete. Structured Output is the next roadmap step. The
-application currently has no authentication, persistence, conversation memory, RAG, or privileged
-LLM-controlled actions.
+Basic Chat, Prompt Engineering, and Structured Output are complete. Tool Calling is the next
+roadmap step. The application currently has no authentication, persistence, conversation memory,
+RAG, or privileged LLM-controlled actions.

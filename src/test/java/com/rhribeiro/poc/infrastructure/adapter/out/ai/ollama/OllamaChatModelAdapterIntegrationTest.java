@@ -1,5 +1,6 @@
 package com.rhribeiro.poc.infrastructure.adapter.out.ai.ollama;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -23,6 +24,7 @@ class OllamaChatModelAdapterIntegrationTest {
     private static final AtomicInteger UPSTREAM_STATUS = new AtomicInteger(200);
     private static final AtomicReference<String> REQUEST = new AtomicReference<>();
     private static final AtomicReference<String> ANSWER = new AtomicReference<>("Hello Renan");
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpServer OLLAMA = createServer();
 
     @Value("${local.server.port}")
@@ -35,9 +37,9 @@ class OllamaChatModelAdapterIntegrationTest {
             server.createContext("/api/chat", exchange -> {
                 REQUEST.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 String body = """
-                        {"model":"qwen3:4b","message":{"role":"assistant","content":"%s"},
+                        {"model":"qwen3:4b","message":{"role":"assistant","content":%s},
                          "done":true,"done_reason":"stop","prompt_eval_count":3,"eval_count":2}
-                        """.formatted(ANSWER.get());
+                        """.formatted(JSON.writeValueAsString(ANSWER.get()));
                 if (UPSTREAM_STATUS.get() != 200) {
                     body = "{\"error\":\"Internal provider details\"}";
                 }
@@ -106,6 +108,32 @@ class OllamaChatModelAdapterIntegrationTest {
                 "USER_QUESTION_BEGIN",
                 "Which plan applies?",
                 "USER_QUESTION_END");
+    }
+
+    @Test
+    void convertsModelJsonToStructuredApiResponse() {
+        ANSWER.set("""
+                {"answer":"SOLID improves maintainability",\
+                "keyPoints":["Keep responsibilities focused","Depend on abstractions"]}
+                """);
+
+        String response = client.post().uri("/api/v1/chat/structured").contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Explain SOLID\"}").retrieve().body(String.class);
+
+        assertThat(response)
+                .contains("\"answer\":\"SOLID improves maintainability\"")
+                .contains("\"keyPoints\":[\"Keep responsibilities focused\",\"Depend on abstractions\"]");
+        assertThat(REQUEST.get()).contains("answer", "keyPoints", "JSON");
+    }
+
+    @Test
+    void rejectsModelOutputThatDoesNotMatchStructuredResponse() {
+        ANSWER.set("This is not JSON");
+
+        assertThatThrownBy(() -> client.post().uri("/api/v1/chat/structured")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Explain SOLID\"}").retrieve().body(String.class))
+                .isInstanceOf(HttpServerErrorException.BadGateway.class);
     }
 
     @Test

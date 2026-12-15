@@ -48,10 +48,14 @@ curl -f http://localhost:8080/actuator/health
 curl -i http://localhost:8080/api/v1/chat \
   -H 'Content-Type: application/json' \
   -d '{"message":"Reply with a short greeting."}'
+curl -i http://localhost:8080/api/v1/chat/structured \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Explain SOLID in two key points."}'
 ```
 
-The health endpoint verifies the API. A successful chat request additionally verifies the complete
-application-to-Ollama path.
+The health endpoint verifies the API. A successful text or structured chat request additionally
+verifies the complete application-to-Ollama path. The structured request also verifies model-output
+conversion into the typed response.
 
 The latest local verification found `qwen3:4b` loaded, the application health status `UP`, and a
 successful model-generated chat response.

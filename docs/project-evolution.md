@@ -11,16 +11,20 @@ previous one without moving provider or transport concerns into the application 
 | Step 1 — Basic Chat | REST API communicates with Qwen through Spring AI and Ollama | [Step 1](step-01-basic-chat.md) |
 | OpenAPI-first enhancement | Contract generates the HTTP interface and DTOs | [OpenAPI and Swagger](openapi.md) |
 | Step 2 — Prompt Engineering | Structured prompts, configurable persona/style, and delimited context | [Step 2](step-02-prompt-engineering.md) |
+| Step 3 — Structured Output | Model output is converted into a validated Java domain object and generated API DTO | [Step 3](step-03-structured-output.md) |
 
 The key behavioral evolution is:
 
 ```text
-Initialization → Basic chat → Generated API contract → Controlled prompt composition
+Initialization → Basic chat → Generated API contract → Controlled prompts → Typed model output
 ```
 
 Step 1 established reliable question-and-answer transport. Step 2 retained that contract and added
 explicit model behavior, instruction priority, configurable persona and style, and separation of
 untrusted context from the user question.
+
+Step 3 keeps both earlier endpoints and behaviors intact while adding an operation for callers that
+need a predictable response shape instead of free-form text.
 
 ## Supporting documentation
 
@@ -35,8 +39,16 @@ untrusted context from the user question.
 Every new step must:
 
 1. receive its own English document;
-2. update the roadmap status;
-3. update this index;
-4. update architecture diagrams when component relationships change;
-5. update the OpenAPI contract and Swagger descriptions when the HTTP contract changes;
-6. document its automated and manual verification procedures.
+2. explain the limitation or learning objective inherited from the previous step;
+3. include an explicit before/after comparison with the previous step;
+4. identify behavior and contracts preserved for backward compatibility;
+5. document new domain types, ports, adapters, and important design decisions;
+6. include or update flow and sequence diagrams when behavior changes;
+7. document automated and manual verification procedures;
+8. explain what the next step adds and why it belongs later in the sequence;
+9. update the roadmap status and this index;
+10. update architecture diagrams when component relationships change;
+11. update the OpenAPI contract and Swagger descriptions when the HTTP contract changes.
+
+This structure is intentionally repetitive: each step document must stand on its own as a study
+chapter while still showing how the project evolved incrementally.

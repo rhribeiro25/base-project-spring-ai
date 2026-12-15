@@ -2,10 +2,13 @@ package com.rhribeiro.poc.infrastructure.adapter.in.rest;
 
 import com.rhribeiro.poc.application.exception.AiProviderException;
 import com.rhribeiro.poc.application.port.in.AskAiUseCase;
+import com.rhribeiro.poc.application.port.in.AskStructuredAiUseCase;
 import com.rhribeiro.poc.domain.model.AiResponse;
 import com.rhribeiro.poc.domain.model.Message;
+import com.rhribeiro.poc.domain.model.StructuredAiResponse;
 import com.rhribeiro.poc.infrastructure.adapter.in.rest.error.GlobalExceptionHandler;
 import com.rhribeiro.poc.infrastructure.adapter.in.rest.mapper.ChatRestMapper;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,12 +22,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ChatControllerTest {
     private AskAiUseCase useCase;
+    private AskStructuredAiUseCase structuredUseCase;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         useCase = mock(AskAiUseCase.class);
-        mvc = MockMvcBuilders.standaloneSetup(new ChatController(useCase, new ChatRestMapper()))
+        structuredUseCase = mock(AskStructuredAiUseCase.class);
+        mvc = MockMvcBuilders.standaloneSetup(new ChatController(useCase, structuredUseCase, new ChatRestMapper()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -50,12 +55,36 @@ class ChatControllerTest {
         verify(useCase).ask(message);
     }
 
+    @Test
+    void returnsGeneratedStructuredAnswer() throws Exception {
+        var message = new Message("Explain SOLID");
+        when(structuredUseCase.askStructured(message)).thenReturn(new StructuredAiResponse(
+                "SOLID improves maintainability", List.of("Keep responsibilities focused", "Depend on abstractions")));
+
+        mvc.perform(post("/api/v1/chat/structured").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Explain SOLID\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("SOLID improves maintainability"))
+                .andExpect(jsonPath("$.keyPoints[0]").value("Keep responsibilities focused"))
+                .andExpect(jsonPath("$.keyPoints[1]").value("Depend on abstractions"));
+        verify(structuredUseCase).askStructured(message);
+    }
+
+    @Test
+    void rejectsInvalidStructuredRequestBeforeCallingUseCase() throws Exception {
+        mvc.perform(post("/api/v1/chat/structured").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        verifyNoInteractions(useCase, structuredUseCase);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"message\":null}", "{\"message\":\" \"}", "{", ""})
     void rejectsInvalidRequestsBeforeCallingUseCase(String json) throws Exception {
         mvc.perform(post("/api/v1/chat").contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
-        verifyNoInteractions(useCase);
+        verifyNoInteractions(useCase, structuredUseCase);
     }
 
     @Test

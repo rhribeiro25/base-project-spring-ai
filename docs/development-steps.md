@@ -7,8 +7,8 @@ step is complete and documented.
 | --- | --- | --- | --- |
 | **1. Basic Chat** | Complete | Receive a question and generate an answer | **Spring AI + Ollama + Qwen** |
 | **2. Prompt Engineering** | Complete | Apply system prompts, instructions, templates, persona, style, and context | **Spring AI Prompt API** |
-| **3. Structured Output** | Next | Return structured objects instead of free text, such as JSON/Java DTOs | **Spring AI Structured Output** |
-| **4. Tool Calling** | Planned | Select controlled Java functions, services, or APIs | **Spring AI Tool Calling** |
+| **3. Structured Output** | Complete | Return structured objects instead of free text, such as JSON/Java DTOs | **Spring AI Structured Output** |
+| **4. Tool Calling** | Next | Select controlled Java functions, services, or APIs | **Spring AI Tool Calling** |
 | **5. RAG** | Planned | Search project documents or data before answering | **Spring AI RAG + Embeddings** |
 | **6. Vector Database** | Planned | Store embeddings and perform semantic search | **PostgreSQL + pgvector** |
 | **7. Memory** | Planned | Retain conversation context and history | **Spring AI Chat Memory** |
@@ -21,5 +21,6 @@ Completed-step details:
 - [Project initialization](initialization.md)
 - [Step 1 — Basic Chat](step-01-basic-chat.md)
 - [Step 2 — Prompt Engineering](step-02-prompt-engineering.md)
+- [Step 3 — Structured Output](step-03-structured-output.md)
 
 [Documentation and project evolution](project-evolution.md) explains how these phases relate.
