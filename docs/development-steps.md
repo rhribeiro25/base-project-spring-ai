@@ -10,8 +10,8 @@ step is complete and documented.
 | **3. Structured Output** | Complete | Return structured objects instead of free text, such as JSON/Java DTOs | **Spring AI Structured Output** |
 | **4. Tool Calling** | Complete | Select controlled Java functions, services, or APIs | **Spring AI Tool Calling** |
 | **5. RAG** | Complete | Search project documents or data before answering | **Spring AI RAG + Embeddings** |
-| **6. Vector Database** | Next | Store embeddings and perform semantic search | **PostgreSQL + pgvector** |
-| **7. Memory** | Planned | Retain conversation context and history | **Spring AI Chat Memory** |
+| **6. Vector Database** | Complete | Store embeddings and perform semantic search | **PostgreSQL + pgvector** |
+| **7. Memory** | Next | Retain conversation context and history | **Spring AI Chat Memory** |
 | **8. MCP** | Planned | Connect to tools and external sources through a standard protocol | **Spring AI MCP** |
 | **9. Multi-model / Multi-provider** | Planned | Switch between models and providers | **Spring AI + Ollama / OpenAI / Anthropic, etc.** |
 | **10. Agent** | Planned | Accept a goal, select tools, act, observe results, and continue | **Spring AI + Tool Calling + Memory + MCP + orchestration** |
@@ -24,5 +24,6 @@ Completed-step details:
 - [Step 3 — Structured Output](step-03-structured-output.md)
 - [Step 4 — Tool Calling](step-04-tool-calling.md)
 - [Step 5 — Retrieval-Augmented Generation](step-05-rag.md)
+- [Step 6 — PostgreSQL Vector Database](step-06-vector-database.md)
 
 [Documentation and project evolution](project-evolution.md) explains how these phases relate.

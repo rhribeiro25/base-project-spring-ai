@@ -58,3 +58,7 @@ OpenAPI document was version `1.2.0` for that additive contract evolution.
 Step 5 adds `RagApi`, `RagDocumentRequest`, `RagIngestionResponse`, `RagQuestionRequest`, and
 `RagAnswerResponse` without changing earlier schemas or operations. The OpenAPI document is version
 `1.3.0`.
+
+Step 6 changes storage from process-local memory to PostgreSQL/pgvector without changing request or
+response fields. The ingestion description now states that source replacement is transactional and
+durable. Because the wire contract is unchanged, the API version remains `1.3.0`.

@@ -131,7 +131,8 @@ paths:
       summary: Ingest a text document for retrieval
       description: >-
         Splits a bounded text document into chunks, embeds the chunks, and stores them in the
-        process-local vector store. Re-ingesting the same source replaces its previous chunks.
+        PostgreSQL pgvector store. Re-ingesting the same source transactionally replaces its
+        previous chunks.
       requestBody:
         required: true
         content:

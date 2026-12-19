@@ -31,14 +31,15 @@ flowchart TB
             springai["Spring AI ChatClient<br/>Send Prompt and read answer"]
             tools["ReadOnlyAssistantTools<br/>Arithmetic + current date"]
             rag["RAG prompt + Ollama adapter<br/>Grounded generation"]
-            store["InMemoryKnowledgeStoreAdapter<br/>Split, replace, and retrieve chunks"]
-            vector["SimpleVectorStore + EmbeddingModel<br/>Process-local semantic index"]
+            store["PgVectorKnowledgeStoreAdapter<br/>Transactional replace + retrieve"]
+            vector["Spring AI PgVectorStore + EmbeddingModel<br/>Durable semantic index"]
         end
 
         wiring["BeanConfiguration<br/>Wire text and structured use cases to their ports"]
     end
 
     ollama["Ollama · port 11434<br/>Run qwen3:4b by default"]
+    postgres[("PostgreSQL 18 + pgvector<br/>Flyway schema + vector(768)")]
 
     client -->|"POST chat, tool, ingestion, or RAG endpoint"| controller
     controller -->|"ask or askStructured"| usecase
@@ -59,6 +60,7 @@ flowchart TB
     port -->|"configured store implementation"| store
     store --> vector
     vector -->|"embedding HTTP"| ollama
+    vector -->|"JDBC vector operations"| postgres
     port -->|"configured RAG model implementation"| rag
     rag --> prompt
     rag --> springai
@@ -68,7 +70,7 @@ flowchart TB
     classDef external fill:#fef3c7,stroke:#b45309,color:#78350f
     class controller,prompt,adapter,springai,tools,rag,store,vector boundary
     class usecase,service,port,domain application
-    class client,ollama external
+    class client,ollama,postgres external
 ```
 
 1. The client sends `{"message":"Explain SOLID principles"}` to `POST /api/v1/chat`.
@@ -89,8 +91,9 @@ only for that call. Spring AI's `ToolCallingAdvisor` manages the model → tool 
 structured operations send no callable tool definitions.
 
 The RAG ingestion operation maps validated text to `KnowledgeDocument`, then
-`KnowledgeIngestionService` calls `KnowledgeStorePort.replace`. The in-memory adapter splits the
-text, retains source metadata, and delegates embeddings and storage to `SimpleVectorStore`. A
+`KnowledgeIngestionService` calls `KnowledgeStorePort.replace`. The pgvector adapter splits the
+text, retains source metadata, deletes older chunks for the source, and delegates embeddings and
+durable storage to Spring AI's `PgVectorStore` inside one transaction. A
 grounded question follows `AskRagService`: it searches the store, skips the chat model when no chunk
 qualifies, or calls `RagModelPort` with retrieved `KnowledgeChunk` values. `RagPromptFactory` treats
 those chunks as bounded untrusted data. The service derives response sources from chunk metadata,
@@ -108,29 +111,37 @@ The core depends on Java and domain types. HTTP and Spring AI live under `infras
 `BeanConfiguration` is the composition root that scans those adapters and connects both model ports
 to their use cases. `PocApplication` limits its component scan to that configuration boundary.
 Prompt resources and their paths are external configuration. A different provider can implement
-an output port without changing the corresponding service. There is currently no durable vector
-database, conversation history, or authentication. The Step 5 knowledge index exists only in one
-application process and is lost at restart.
+an output port without changing the corresponding service. There is currently no conversation
+history, authentication, or document-level authorization. Flyway owns the PostgreSQL vector schema,
+and the 768-dimension contract must remain aligned with `nomic-embed-text`.
 
 ## How Docker starts the project
 
 ```mermaid
 flowchart LR
+    postgres["postgres<br/>Start pgvector database + healthcheck"]
     ollama["ollama<br/>Start server and pass healthcheck"]
     init["ollama-init<br/>Download chat + embedding models<br/>Exit successfully"]
     app["app<br/>Start API on container port 8080"]
     health["GET /actuator/health<br/>Check application health"]
     volume[("ollama-data<br/>Persist downloaded models")]
+    dbvolume[("postgres-data<br/>Persist chunks + embeddings")]
 
     ollama -->|"healthy"| init
+    postgres -->|"healthy"| app
     init -->|"model ready"| app
     ollama -->|"healthy"| app
     app --> health
     app -->|"Chat requests to http://ollama:11434"| ollama
     ollama --- volume
+    postgres --- dbvolume
+    app -->|"JDBC + Flyway"| postgres
 ```
 
-The app image is built and tested with JDK 25, then runs on JRE 25. Compose publishes the API on `127.0.0.1:8080` by default and Ollama on `127.0.0.1:11434`. The health endpoint checks the application; a chat request also checks model availability.
+The app image is built and tested with JDK 25, then runs on JRE 25. Compose publishes the API,
+Ollama, and PostgreSQL only on loopback by default. Application startup runs Flyway before the
+pgvector store is used. The health endpoint includes database connectivity; a chat request also
+checks model availability.
 
 Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ChatController.java),
 [text service](../src/main/java/com/rhribeiro/poc/application/service/AskAiService.java),
@@ -143,6 +154,7 @@ Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/a
 [read-only tools](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/tool/ReadOnlyAssistantTools.java),
 [RAG controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/RagController.java),
 [RAG service](../src/main/java/com/rhribeiro/poc/application/service/AskRagService.java),
-[knowledge store adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/rag/InMemoryKnowledgeStoreAdapter.java),
+[knowledge store adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/rag/PgVectorKnowledgeStoreAdapter.java),
+[vector-store migration](../src/main/resources/db/migration/V1__create_vector_store.sql),
 [RAG model adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaRagModelAdapter.java),
 and [Docker Compose](../docker-compose.yml).

@@ -19,6 +19,7 @@ test suite, verifies architectural rules, and creates the executable JAR.
 ./gradlew openApiGenerate
 ./gradlew test --tests '*ChatControllerTest'
 ./gradlew test --tests '*Rag*' --tests '*Knowledge*'
+./gradlew test --tests '*PgVectorKnowledgeStoreIntegrationTest'
 ```
 
 ## Test scope
@@ -37,20 +38,28 @@ The suite covers:
 - the complete fake-Ollama tool-call loop and endpoint tool isolation;
 - RAG domain invariants and application orchestration;
 - deterministic chunk embeddings, semantic retrieval, and same-source replacement;
+- a real pgvector Testcontainers migration with `vector(768)` and HNSW cosine index assertions;
+- transactional rollback that preserves old chunks when replacement embedding fails;
 - the no-retrieval path, which returns a fixed response without calling the chat model;
 - grounded prompt boundaries and deterministic source attribution;
 - the complete ingest → retrieve → grounded generation flow through a fake Ollama server;
 - hexagonal dependency rules with ArchUnit;
 - Spring AI integration against a test HTTP server that simulates Ollama.
 
-The standard suite does not require Docker, a GPU, or an installed model. It validates contract,
-transport, mapping, and prompt composition, but it does not evaluate the quality of a real model's
-answers.
+The standard suite does not require a GPU or installed model. Pgvector integration cases run when a
+Docker daemon is available and are skipped by Testcontainers when it is not; all other tests remain
+offline. The suite validates contract, transport, mapping, schema, persistence, and prompt
+composition, but it does not evaluate the quality of a real model's answers.
 
 RAG tests use a small keyword-based `EmbeddingModel` test double. This makes similarity assertions
 stable and keeps the normal build offline. The integration test still uses the real Spring AI
 `ChatClient`, HTTP serialization, vector store, controller, and generated DTO path; only embeddings
 and the external Ollama server are deterministic substitutes. A separate evaluation dataset is
 needed to measure real retrieval relevance and answer faithfulness.
+
+The pgvector integration test uses Testcontainers 2 and the same pinned PostgreSQL/pgvector image as
+Compose. Its deterministic embedding model emits exactly 768 dimensions and makes no live Ollama
+call. The regular Spring integration tests use H2 plus `SimpleVectorStore` only as isolated test
+substitutes, so chat tests do not require the production database.
 
 The HTML test report is generated at `build/reports/tests/test/index.html`.
