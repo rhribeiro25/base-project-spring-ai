@@ -1,6 +1,12 @@
 spring:
   application:
     name: base-project-spring-ai
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ragdb}
+    username: ${DB_USERNAME:rag}
+    password: ${DB_PASSWORD:rag}
+  flyway:
+    enabled: true
   ai:
     model:
       chat: ollama
@@ -16,6 +22,16 @@ spring:
       embedding:
         options:
           model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+    vectorstore:
+      pgvector:
+        initialize-schema: false
+        schema-validation: true
+        schema-name: public
+        table-name: vector_store
+        dimensions: 768
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        max-document-batch-size: 1000
     retry:
       max-attempts: 1
   http:

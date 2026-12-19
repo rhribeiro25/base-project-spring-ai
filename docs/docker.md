@@ -2,18 +2,19 @@
 
 ## Services
 
-Docker Compose defines three services:
+Docker Compose defines four services:
 
+- `postgres`: runs PostgreSQL 18 with pgvector and stores data in `postgres-data`;
 - `ollama`: runs the local model server and stores models in `ollama-data`;
 - `ollama-init`: downloads the configured chat and embedding models when necessary and then exits;
 - `app`: builds, tests, and runs the Spring Boot API.
 
-The API reaches Ollama through the internal Compose address `http://ollama:11434`. The host ports
-are published only on loopback by default:
+The API reaches Ollama at `http://ollama:11434` and PostgreSQL at `postgres:5432` on the internal
+Compose network. Host ports are published only on loopback by default:
 
 ```text
 Client ── localhost:8080 ──> app ── http://ollama:11434 ──> Ollama/Qwen
-                                  Docker Compose network
+                               └── jdbc:postgresql://postgres:5432 ──> PostgreSQL/pgvector
 ```
 
 ## Start everything
@@ -25,7 +26,7 @@ make up
 Equivalent commands:
 
 ```bash
-docker compose up -d --wait --wait-timeout 600 ollama
+docker compose up -d --wait --wait-timeout 600 postgres ollama
 docker compose run --rm ollama-init
 docker compose build app
 docker compose up -d --no-deps --force-recreate --wait --wait-timeout 600 app
@@ -33,16 +34,18 @@ docker compose up -d --no-deps --force-recreate --wait --wait-timeout 600 app
 
 Startup order:
 
-1. Ollama starts and passes its healthcheck.
+1. PostgreSQL and Ollama start and pass their healthchecks.
 2. `ollama-init` ensures that `OLLAMA_MODEL` and `OLLAMA_EMBEDDING_MODEL` are available.
 3. The application image is built and tested.
-4. The API starts after model preparation succeeds.
-5. The API healthcheck confirms readiness.
+4. The API starts after the database and model preparation succeed.
+5. Flyway creates the pgvector table and indexes when the database is new.
+6. The API healthcheck confirms application and database readiness.
 
 ## Verify the connection
 
 ```bash
 docker compose ps -a
+docker compose exec postgres pg_isready -U rag -d ragdb
 curl -f http://localhost:11434/api/tags
 curl -f http://localhost:8080/actuator/health
 curl -i http://localhost:8080/api/v1/chat \
@@ -66,9 +69,8 @@ The health endpoint verifies the API. A successful text or structured chat reque
 verifies the complete application-to-Ollama path. The structured request also verifies model-output
 conversion into the typed response. The tool request verifies the two-model-call lifecycle around a
 local Java tool execution.
-The two RAG requests verify embedding, in-memory indexing, retrieval, and grounded generation.
-Ingested data is lost whenever the application container restarts because Step 5 intentionally uses
-`SimpleVectorStore` rather than a persistent database.
+The two RAG requests verify embedding, pgvector persistence, retrieval, and grounded generation.
+Restarting only `app` preserves indexed data in PostgreSQL.
 
 The latest local verification found `qwen3:4b` loaded, the application health status `UP`, and a
 successful model-generated chat response.
@@ -82,11 +84,12 @@ OLLAMA_MODEL=llama3.2:3b OLLAMA_EMBEDDING_MODEL=nomic-embed-text SERVER_PORT=808
 The application always listens on port `8080` inside its container. `SERVER_PORT` controls only the
 host mapping. The initializer and API share both model variables. `RAG_TOP_K` and
 `RAG_SIMILARITY_THRESHOLD` can tune retrieval while keeping defaults of `6` and `0.7`.
+`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_PORT` configure the local database.
 
 ## Develop with the API on the host
 
 ```bash
-docker compose up -d --wait ollama
+docker compose up -d --wait postgres ollama
 docker compose run --rm ollama-init
 ./gradlew bootRun
 ```
@@ -101,8 +104,10 @@ make logs
 make down
 ```
 
-`make down` preserves the downloaded model. `docker compose down -v` also removes the model volume.
+`make down` preserves downloaded models and indexed knowledge. `docker compose down -v` removes both
+named volumes and permanently deletes local database data.
 
 The first model download can take several minutes. If it fails, inspect
 `docker compose logs ollama ollama-init`, correct network access, and run `make up` again. The first
-Step 5 start downloads two models, so it can take longer than earlier steps.
+Step 5 and later download two models, so the first start can take longer than earlier steps. For
+database startup or migration failures, inspect `docker compose logs postgres app`.

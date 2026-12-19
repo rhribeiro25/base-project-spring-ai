@@ -14,13 +14,13 @@ import org.springframework.ai.vectorstore.SimpleVectorStore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class InMemoryKnowledgeStoreAdapterTest {
-    private InMemoryKnowledgeStoreAdapter adapter;
+class PgVectorKnowledgeStoreAdapterTest {
+    private PgVectorKnowledgeStoreAdapter adapter;
 
     @BeforeEach
     void setUp() {
         var vectorStore = SimpleVectorStore.builder(new KeywordEmbeddingModel()).build();
-        adapter = new InMemoryKnowledgeStoreAdapter(vectorStore, 2, 0.7);
+        adapter = new PgVectorKnowledgeStoreAdapter(vectorStore, 2, 0.7);
     }
 
     @Test

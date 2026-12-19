@@ -7,25 +7,25 @@ import com.rhribeiro.poc.domain.model.KnowledgeDocument;
 import com.rhribeiro.poc.domain.model.RagQuestion;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
-public class InMemoryKnowledgeStoreAdapter implements KnowledgeStorePort {
+public class PgVectorKnowledgeStoreAdapter implements KnowledgeStorePort {
     private static final String SOURCE_METADATA = "source";
 
     private final VectorStore vectorStore;
     private final TokenTextSplitter splitter;
-    private final Map<String, List<String>> documentIdsBySource = new ConcurrentHashMap<>();
     private final int topK;
     private final double similarityThreshold;
 
-    public InMemoryKnowledgeStoreAdapter(
+    public PgVectorKnowledgeStoreAdapter(
             VectorStore vectorStore,
             @Value("${app.ai.rag.top-k}") int topK,
             @Value("${app.ai.rag.similarity-threshold}") double similarityThreshold) {
@@ -42,7 +42,8 @@ public class InMemoryKnowledgeStoreAdapter implements KnowledgeStorePort {
     }
 
     @Override
-    public synchronized int replace(KnowledgeDocument document) {
+    @Transactional
+    public int replace(KnowledgeDocument document) {
         try {
             var sourceDocument = new Document(document.content(), Map.of(SOURCE_METADATA, document.source()));
             List<Document> chunks = splitter.apply(List.of(sourceDocument));
@@ -50,12 +51,11 @@ public class InMemoryKnowledgeStoreAdapter implements KnowledgeStorePort {
                 throw new IllegalArgumentException("Document splitting produced no chunks");
             }
 
+            var sourceFilter = new FilterExpressionBuilder()
+                    .eq(SOURCE_METADATA, document.source())
+                    .build();
+            vectorStore.delete(sourceFilter);
             vectorStore.add(chunks);
-            List<String> previousIds = documentIdsBySource.put(
-                    document.source(), chunks.stream().map(Document::getId).toList());
-            if (previousIds != null && !previousIds.isEmpty()) {
-                vectorStore.delete(previousIds);
-            }
             return chunks.size();
         } catch (RuntimeException exception) {
             throw new AiProviderException("Knowledge document could not be embedded or stored", exception);
@@ -63,6 +63,7 @@ public class InMemoryKnowledgeStoreAdapter implements KnowledgeStorePort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<KnowledgeChunk> search(RagQuestion question) {
         try {
             var request = SearchRequest.builder()
@@ -71,7 +72,7 @@ public class InMemoryKnowledgeStoreAdapter implements KnowledgeStorePort {
                     .similarityThreshold(similarityThreshold)
                     .build();
             return vectorStore.similaritySearch(request).stream()
-                    .map(InMemoryKnowledgeStoreAdapter::toDomain)
+                    .map(PgVectorKnowledgeStoreAdapter::toDomain)
                     .toList();
         } catch (RuntimeException exception) {
             throw new AiProviderException("Knowledge search could not be completed", exception);

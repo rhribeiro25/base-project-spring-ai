@@ -31,6 +31,11 @@ space because layers are copied for each container.
 Allow `registry.ollama.ai` in the workspace network policy before downloading a model. Any
 additional CDN destinations must be confirmed from the actual download request.
 
+Step 6 also pulls the digest-pinned `pgvector/pgvector` image from Docker Hub. Ensure Docker Hub is
+allowed by the workspace policy and provide enough persistent disk for both `ollama-data` and
+`postgres-data`. Treat the default PostgreSQL credentials as local-development values; cloud
+deployments must inject managed secrets.
+
 Cloud network configuration stays outside the repository and uses the system truststore so TLS
 verification remains enabled. Each task already receives an isolated checkout; additional
 worktrees are unnecessary.

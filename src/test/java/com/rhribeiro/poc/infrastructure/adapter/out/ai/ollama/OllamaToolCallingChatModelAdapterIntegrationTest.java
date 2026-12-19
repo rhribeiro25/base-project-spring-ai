@@ -1,5 +1,6 @@
 package com.rhribeiro.poc.infrastructure.adapter.out.ai.ollama;
 
+import com.rhribeiro.poc.support.TestVectorStoreConfiguration;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -12,12 +13,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TestVectorStoreConfiguration.class)
+@ActiveProfiles("test")
 class OllamaToolCallingChatModelAdapterIntegrationTest {
     private static final List<String> REQUESTS = new CopyOnWriteArrayList<>();
     private static final HttpServer OLLAMA = createServer();

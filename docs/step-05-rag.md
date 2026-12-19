@@ -218,3 +218,7 @@ storage, migrations, a vector column matching the embedding model's dimensions, 
 similarity index, database integration tests, and an ingestion/re-index strategy. The domain and
 application ports introduced here should remain stable; the main evolution belongs in the outbound
 store adapter and infrastructure configuration.
+
+Step 6 is now implemented and documented in
+[Step 6 — PostgreSQL Vector Database](step-06-vector-database.md). As planned, it preserves the RAG
+API and application ports while replacing only the store infrastructure and database lifecycle.

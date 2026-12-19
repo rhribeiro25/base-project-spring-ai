@@ -1,5 +1,7 @@
 package com.rhribeiro.poc.infrastructure.adapter.out.ai.ollama;
 
+import com.rhribeiro.poc.support.TestEmbeddingConfiguration;
+import com.rhribeiro.poc.support.TestVectorStoreConfiguration;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -8,26 +10,20 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.embedding.Embedding;
-import org.springframework.ai.embedding.EmbeddingModel;
-import org.springframework.ai.embedding.EmbeddingRequest;
-import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(RagIntegrationTest.DeterministicEmbeddingConfiguration.class)
+@Import({TestEmbeddingConfiguration.class, TestVectorStoreConfiguration.class})
+@ActiveProfiles("test")
 class RagIntegrationTest {
     private static final AtomicReference<String> CHAT_REQUEST = new AtomicReference<>();
     private static final HttpServer OLLAMA = createServer();
@@ -102,37 +98,4 @@ class RagIntegrationTest {
                 "\"tools\":[]");
     }
 
-    @TestConfiguration(proxyBeanMethods = false)
-    static class DeterministicEmbeddingConfiguration {
-        @Bean
-        @Primary
-        EmbeddingModel deterministicEmbeddingModel() {
-            return new EmbeddingModel() {
-                @Override
-                public EmbeddingResponse call(EmbeddingRequest request) {
-                    var results = request.getInstructions().stream()
-                            .map(this::vector)
-                            .map(value -> new Embedding(value, 0))
-                            .toList();
-                    return new EmbeddingResponse(results);
-                }
-
-                @Override
-                public float[] embed(Document document) {
-                    return vector(document.getText());
-                }
-
-                @Override
-                public int dimensions() {
-                    return 2;
-                }
-
-                private float[] vector(String value) {
-                    return value.toLowerCase().contains("refund")
-                            ? new float[] {1, 0}
-                            : new float[] {0, 1};
-                }
-            };
-        }
-    }
 }

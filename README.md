@@ -76,6 +76,7 @@ make down
 - [Step 3 — Structured Output](docs/step-03-structured-output.md)
 - [Step 4 — Tool Calling](docs/step-04-tool-calling.md)
 - [Step 5 — Retrieval-Augmented Generation](docs/step-05-rag.md)
+- [Step 6 — PostgreSQL Vector Database](docs/step-06-vector-database.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -90,6 +91,9 @@ make down
 | Java | 25 |
 | Spring Boot | 4.1.1 |
 | Spring AI | 2.0.1 |
+| PostgreSQL / pgvector | 18 / 1.0.0 |
+| Flyway | 12.4.0 |
+| Testcontainers | 2.0.5 |
 | Gradle Wrapper | 9.8.0 |
 | OpenAPI Generator | 7.28.0 |
 | Springdoc / Swagger UI | 3.1.1 |
@@ -108,6 +112,9 @@ make down
 | `AI_RESPONSE_STYLE` | `concise, practical, and explicit about uncertainty` | Required answer style |
 | `RAG_TOP_K` | `6` | Maximum chunks retrieved for a grounded question |
 | `RAG_SIMILARITY_THRESHOLD` | `0.7` | Minimum vector similarity accepted for retrieval |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/ragdb` | PostgreSQL JDBC URL |
+| `DB_USERNAME` | `rag` | PostgreSQL application user |
+| `DB_PASSWORD` | `rag` | Local-development PostgreSQL password |
 
 ## Build
 
@@ -122,7 +129,7 @@ the architectural rules, and creates the executable JAR.
 
 ## Current scope
 
-Basic Chat, Prompt Engineering, Structured Output, read-only Tool Calling, and process-local RAG are
-complete. PostgreSQL with pgvector is the next roadmap step. The application currently has no
-authentication, durable knowledge persistence, conversation memory, external side-effecting tools,
-or privileged LLM-controlled actions.
+Basic Chat, Prompt Engineering, Structured Output, read-only Tool Calling, RAG, and durable pgvector
+storage are complete. Conversation Memory is the next roadmap step. The application currently has
+no authentication, conversation memory, document-level authorization, external side-effecting
+tools, or privileged LLM-controlled actions.

@@ -14,11 +14,12 @@ previous one without moving provider or transport concerns into the application 
 | Step 3 — Structured Output | Model output is converted into a validated Java domain object and generated API DTO | [Step 3](step-03-structured-output.md) |
 | Step 4 — Tool Calling | Model can select bounded read-only Java functions and use their results | [Step 4](step-04-tool-calling.md) |
 | Step 5 — RAG | Questions retrieve semantically relevant chunks before grounded generation | [Step 5](step-05-rag.md) |
+| Step 6 — Vector Database | RAG chunks and embeddings persist in PostgreSQL with pgvector | [Step 6](step-06-vector-database.md) |
 
 The key behavioral evolution is:
 
 ```text
-Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools → RAG
+Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools → RAG → Durable vectors
 ```
 
 Step 1 established reliable question-and-answer transport. Step 2 retained that contract and added
@@ -35,6 +36,10 @@ answer is generated.
 Step 5 adds document ingestion, chunking, Ollama embeddings, semantic retrieval, grounded prompts,
 and deterministic source attribution. Its vector index is deliberately process-local so the RAG
 flow can be studied separately from database persistence, which belongs to Step 6.
+
+Step 6 replaces that process-local index with a Flyway-managed PostgreSQL/pgvector store. The RAG
+ports and HTTP contract stay stable while source replacement becomes transactional and embeddings
+survive application restarts.
 
 ## Supporting documentation
 
