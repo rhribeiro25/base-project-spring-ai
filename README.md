@@ -6,6 +6,8 @@ system and user messages, calls the local model, and returns either a text answe
 with key points. A dedicated endpoint can let the model invoke explicitly exposed read-only tools.
 The RAG endpoints can ingest project knowledge and answer questions from semantically retrieved
 chunks while returning the sources used.
+Conversation-scoped chat retains a bounded window of recent turns for contextual follow-up
+questions while keeping the original chat operation stateless.
 
 The project uses hexagonal architecture and an OpenAPI-first HTTP contract. Gradle validates the
 contract and generates the API interface and DTOs before compiling the application.
@@ -61,6 +63,20 @@ curl -i http://localhost:8080/api/v1/rag/ask \
   -d '{"question":"How long do I have to request a refund?"}'
 ```
 
+Continue and clear a conversation:
+
+```bash
+curl -i http://localhost:8080/api/v1/chat/conversations/demo-session \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"My preferred language is Java."}'
+
+curl -i http://localhost:8080/api/v1/chat/conversations/demo-session \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Which language do I prefer?"}'
+
+curl -i -X DELETE http://localhost:8080/api/v1/chat/conversations/demo-session
+```
+
 Stop the services while preserving the downloaded model:
 
 ```bash
@@ -77,6 +93,7 @@ make down
 - [Step 4 — Tool Calling](docs/step-04-tool-calling.md)
 - [Step 5 — Retrieval-Augmented Generation](docs/step-05-rag.md)
 - [Step 6 — PostgreSQL Vector Database](docs/step-06-vector-database.md)
+- [Step 7 — Conversation Memory](docs/step-07-memory.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -115,6 +132,7 @@ make down
 | `DB_URL` | `jdbc:postgresql://localhost:5432/ragdb` | PostgreSQL JDBC URL |
 | `DB_USERNAME` | `rag` | PostgreSQL application user |
 | `DB_PASSWORD` | `rag` | Local-development PostgreSQL password |
+| `CHAT_MEMORY_MAX_MESSAGES` | `20` | Maximum recent messages retained per conversation |
 
 ## Build
 
@@ -129,7 +147,7 @@ the architectural rules, and creates the executable JAR.
 
 ## Current scope
 
-Basic Chat, Prompt Engineering, Structured Output, read-only Tool Calling, RAG, and durable pgvector
-storage are complete. Conversation Memory is the next roadmap step. The application currently has
-no authentication, conversation memory, document-level authorization, external side-effecting
-tools, or privileged LLM-controlled actions.
+Basic Chat, Prompt Engineering, Structured Output, read-only Tool Calling, RAG, durable pgvector
+storage, and bounded Conversation Memory are complete. MCP is the next roadmap step. The
+application currently has no authentication, durable chat history, document-level authorization,
+external side-effecting tools, or privileged LLM-controlled actions.

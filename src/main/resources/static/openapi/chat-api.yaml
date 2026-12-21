@@ -1,14 +1,15 @@
 openapi: 3.0.3
 info:
   title: Spring AI Chat API
-  version: 1.3.0
+  version: 1.4.0
   description: >-
     Sends a question and optional untrusted reference context to the configured AI model.
     The application uses separate system and user prompts, with a configurable assistant
     persona and response style. Clients can request either a free-form text answer or a typed
     answer containing a direct response and key points. A dedicated operation can also let the
     model call a bounded set of read-only application tools. RAG operations can ingest text and
-    answer questions from semantically retrieved source chunks.
+    answer questions from semantically retrieved source chunks. Conversation-scoped operations
+    retain a bounded window of prior turns for multi-turn chat.
 servers:
   - url: /
 tags:
@@ -16,6 +17,8 @@ tags:
     description: Generate free-form or structured answers with the configured AI model.
   - name: Tool Calling
     description: Generate answers that may use explicitly exposed read-only Java tools.
+  - name: Conversation Memory
+    description: Generate multi-turn answers from an isolated, bounded conversation window.
   - name: RAG
     description: Ingest text documents and generate grounded answers with source identifiers.
 paths:
@@ -119,6 +122,68 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '502':
           description: AI provider or tool-calling lifecycle failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/chat/conversations/{conversationId}:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        description: >-
+          Caller-managed identifier that isolates one conversation's memory from every other
+          conversation. It is not an authenticated user identifier.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*$'
+        example: support-session-42
+    post:
+      tags:
+        - Conversation Memory
+      operationId: conversationalChat
+      summary: Continue a conversation
+      description: >-
+        Generates an answer with the bounded recent message window associated with the supplied
+        conversation identifier. The normal chat endpoint remains stateless.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Context-aware answer generated and retained in conversation memory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          description: Invalid conversation identifier or request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: AI provider failure or invalid provider response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      tags:
+        - Conversation Memory
+      operationId: clearConversationMemory
+      summary: Clear a conversation's memory
+      description: Removes the retained message window for the supplied conversation identifier.
+      responses:
+        '204':
+          description: Conversation memory cleared; also returned when it did not exist
+        '400':
+          description: Invalid conversation identifier
           content:
             application/json:
               schema:

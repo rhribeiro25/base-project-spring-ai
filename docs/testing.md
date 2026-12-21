@@ -20,6 +20,7 @@ test suite, verifies architectural rules, and creates the executable JAR.
 ./gradlew test --tests '*ChatControllerTest'
 ./gradlew test --tests '*Rag*' --tests '*Knowledge*'
 ./gradlew test --tests '*PgVectorKnowledgeStoreIntegrationTest'
+./gradlew test --tests '*Conversation*' --tests '*MemoryConfigurationTest'
 ```
 
 ## Test scope
@@ -43,6 +44,7 @@ The suite covers:
 - the no-retrieval path, which returns a fixed response without calling the chat model;
 - grounded prompt boundaries and deterministic source attribution;
 - the complete ingest → retrieve → grounded generation flow through a fake Ollama server;
+- same-conversation recall, cross-conversation isolation, explicit clearing, and window eviction;
 - hexagonal dependency rules with ArchUnit;
 - Spring AI integration against a test HTTP server that simulates Ollama.
 
@@ -50,6 +52,10 @@ The standard suite does not require a GPU or installed model. Pgvector integrati
 Docker daemon is available and are skipped by Testcontainers when it is not; all other tests remain
 offline. The suite validates contract, transport, mapping, schema, persistence, and prompt
 composition, but it does not evaluate the quality of a real model's answers.
+
+Conversation tests use the real Spring AI advisor and message-window implementation with the fake
+Ollama HTTP server. They assert the messages sent upstream rather than relying on nondeterministic
+model wording.
 
 RAG tests use a small keyword-based `EmbeddingModel` test double. This makes similarity assertions
 stable and keeps the normal build offline. The integration test still uses the real Spring AI

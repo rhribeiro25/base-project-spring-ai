@@ -26,6 +26,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "Invalid JSON request", List.of());
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ApiError> invalidDomainValue(IllegalArgumentException exception) {
+        return error(HttpStatus.BAD_REQUEST, "Invalid request", List.of());
+    }
+
     @ExceptionHandler(AiProviderException.class)
     ResponseEntity<ApiError> provider(AiProviderException exception) {
         return error(HttpStatus.BAD_GATEWAY, "AI provider unavailable or returned an invalid response", List.of());
