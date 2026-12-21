@@ -21,6 +21,7 @@ test suite, verifies architectural rules, and creates the executable JAR.
 ./gradlew test --tests '*Rag*' --tests '*Knowledge*'
 ./gradlew test --tests '*PgVectorKnowledgeStoreIntegrationTest'
 ./gradlew test --tests '*Conversation*' --tests '*MemoryConfigurationTest'
+./gradlew test --tests '*Mcp*' --tests '*AssistantCapabilities*'
 ```
 
 ## Test scope
@@ -36,6 +37,8 @@ The suite covers:
 - structured model-output conversion and domain invariants;
 - malformed structured output translation to a safe `502` response;
 - deterministic arithmetic and date tool behavior, including rejected inputs;
+- MCP protocol initialization, exact tool discovery, schemas, safety hints, and structured output;
+- MCP structural and semantic error mapping plus successful session reuse after a rejected call;
 - the complete fake-Ollama tool-call loop and endpoint tool isolation;
 - RAG domain invariants and application orchestration;
 - deterministic chunk embeddings, semantic retrieval, and same-source replacement;
@@ -56,6 +59,11 @@ composition, but it does not evaluate the quality of a real model's answers.
 Conversation tests use the real Spring AI advisor and message-window implementation with the fake
 Ollama HTTP server. They assert the messages sent upstream rather than relying on nondeterministic
 model wording.
+
+MCP integration tests use the real MCP Java SDK client over Streamable HTTP. They do not call an
+LLM: protocol clients invoke tools directly, making discovery, invocation, and error assertions
+deterministic. Model tool-selection quality remains an evaluation concern rather than a protocol
+unit-test concern.
 
 RAG tests use a small keyword-based `EmbeddingModel` test double. This makes similarity assertions
 stable and keeps the normal build offline. The integration test still uses the real Spring AI

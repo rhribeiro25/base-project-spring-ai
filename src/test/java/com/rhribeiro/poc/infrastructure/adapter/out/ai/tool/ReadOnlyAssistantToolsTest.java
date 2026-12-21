@@ -1,6 +1,7 @@
 package com.rhribeiro.poc.infrastructure.adapter.out.ai.tool;
 
 import com.rhribeiro.poc.domain.model.ArithmeticOperation;
+import com.rhribeiro.poc.application.service.AssistantCapabilitiesService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -9,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ReadOnlyAssistantToolsTest {
-    private final ReadOnlyAssistantTools tools = new ReadOnlyAssistantTools(
-            Clock.fixed(Instant.parse("2026-12-15T00:30:00Z"), ZoneOffset.UTC));
+    private final ReadOnlyAssistantTools tools = new ReadOnlyAssistantTools(new AssistantCapabilitiesService(
+            Clock.fixed(Instant.parse("2026-12-15T00:30:00Z"), ZoneOffset.UTC)));
 
     @Test
     void calculatesExactArithmetic() {
@@ -28,6 +29,13 @@ class ReadOnlyAssistantToolsTest {
     void rejectsDivisionByZeroWithoutThrowingProviderFacingException() {
         assertThat(tools.calculate(BigDecimal.ONE, ArithmeticOperation.DIVIDE, BigDecimal.ZERO))
                 .isEqualTo("Calculation rejected: division by zero is not allowed.");
+    }
+
+    @Test
+    void reportsMissingOperandBeforeDivisionByZero() {
+        assertThat(tools.calculate(null, ArithmeticOperation.DIVIDE, BigDecimal.ZERO))
+                .isEqualTo("Calculation rejected: operands and operation are required, "
+                        + "with at most 100 significant digits.");
     }
 
     @Test

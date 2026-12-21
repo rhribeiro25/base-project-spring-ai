@@ -190,3 +190,7 @@ Step 8 adds MCP so the application can discover and call external tools and data
 standard protocol. Memory belongs first because later MCP interactions need an explicit
 conversation scope, but MCP remains a separate integration boundary: remembering a turn must not
 implicitly authorize an external action.
+
+Step 8 is now implemented as a read-only Streamable HTTP MCP server and documented in
+[Step 8 — Model Context Protocol](step-08-mcp.md). It exposes controlled capabilities to external
+MCP clients without granting remembered conversations any additional authority.

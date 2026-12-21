@@ -78,6 +78,8 @@ local Java tool execution.
 The two RAG requests verify embedding, pgvector persistence, retrieval, and grounded generation.
 Restarting only `app` preserves indexed data in PostgreSQL.
 Conversation memory is process-local, so restarting `app` clears conversation windows.
+The same `app` process serves Streamable HTTP MCP at `/mcp`; no additional Compose service or port
+is required.
 
 The latest local verification found `qwen3:4b` loaded, the application health status `UP`, and a
 successful model-generated chat response.
@@ -93,6 +95,16 @@ host mapping. The initializer and API share both model variables. `RAG_TOP_K` an
 `RAG_SIMILARITY_THRESHOLD` can tune retrieval while keeping defaults of `6` and `0.7`.
 `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_PORT` configure the local database.
 `CHAT_MEMORY_MAX_MESSAGES` configures a per-conversation window from 2 through 100 messages.
+`MCP_SERVER_NAME` and `MCP_SERVER_VERSION` control the implementation identity advertised to MCP
+clients.
+
+After startup, verify MCP from a host with Node.js 22.19 or later:
+
+```bash
+npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
+  --transport http --server-url http://localhost:8080/mcp \
+  --method tools/list --format json
+```
 
 ## Develop with the API on the host
 

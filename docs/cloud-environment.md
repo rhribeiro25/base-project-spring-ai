@@ -36,6 +36,10 @@ allowed by the workspace policy and provide enough persistent disk for both `oll
 `postgres-data`. Treat the default PostgreSQL credentials as local-development values; cloud
 deployments must inject managed secrets.
 
+Step 8 adds no container or public port. MCP uses the application's existing HTTP listener at
+`/mcp`. The optional Inspector CLI requires Node.js and npm registry access; the automated Java SDK
+wire test does not.
+
 Cloud network configuration stays outside the repository and uses the system truststore so TLS
 verification remains enabled. Each task already receives an isolated checkout; additional
 worktrees are unnecessary.

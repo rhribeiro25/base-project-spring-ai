@@ -76,3 +76,7 @@ durable. Because the wire contract is unchanged, the API version remains `1.3.0`
 
 Step 7 adds `ConversationMemoryApi` without changing earlier operations or schemas. This additive
 contract evolution changes the OpenAPI version to `1.4.0`.
+
+Step 8 adds the separate `/mcp` Streamable HTTP protocol endpoint. MCP clients negotiate and
+discover that contract through MCP initialization and `tools/list`; it is not a REST operation and
+is therefore not duplicated in this OpenAPI document. The OpenAPI version remains `1.4.0`.

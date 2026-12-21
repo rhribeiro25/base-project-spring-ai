@@ -54,7 +54,8 @@ the model.
 | Application | `AskAiWithToolsUseCase` / `AskAiWithToolsService` | Coordinate the use case independently of Spring AI |
 | Output port | `ToolCallingChatModelPort` | Abstract tool-capable model interaction |
 | Ollama adapter | `OllamaToolCallingChatModelAdapter` | Attach tools and translate lifecycle failures |
-| Tool adapter | `ReadOnlyAssistantTools` | Define bounded Spring AI tool schemas and deterministic behavior |
+| Application capability | `AssistantCapabilitiesUseCase` / `AssistantCapabilitiesService` | Define bounded deterministic arithmetic and date behavior |
+| Tool adapter | `ReadOnlyAssistantTools` | Adapt the application capability to Spring AI tool schemas and model-facing results |
 | Domain | `ArithmeticOperation` | Restrict the allowed arithmetic operations |
 
 ## Sequence diagram
@@ -150,3 +151,7 @@ internals as arbitrary tools.
 Step 5 is now implemented and documented in
 [Step 5 — Retrieval-Augmented Generation](step-05-rag.md). It preserves this tool boundary and adds
 application-controlled retrieval before a separate grounded generation flow.
+
+Step 8 later extracts the deterministic behavior behind `AssistantCapabilitiesUseCase` so the same
+bounded functions can also be exposed through MCP without coupling application logic to either
+tool protocol.
