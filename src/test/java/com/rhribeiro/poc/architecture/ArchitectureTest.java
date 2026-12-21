@@ -1,6 +1,7 @@
 package com.rhribeiro.poc.architecture;
 
 import com.rhribeiro.poc.application.port.out.ChatModelPort;
+import com.rhribeiro.poc.application.port.out.ConversationalChatModelPort;
 import com.rhribeiro.poc.application.port.out.KnowledgeStorePort;
 import com.rhribeiro.poc.application.port.out.RagModelPort;
 import com.rhribeiro.poc.application.port.out.StructuredChatModelPort;
@@ -38,6 +39,7 @@ class ArchitectureTest {
             .that().resideInAPackage("..infrastructure.adapter.out.ai.ollama..")
             .and().haveSimpleNameEndingWith("Adapter")
             .should().implement(ChatModelPort.class)
+            .orShould().implement(ConversationalChatModelPort.class)
             .orShould().implement(StructuredChatModelPort.class)
             .orShould().implement(ToolCallingChatModelPort.class)
             .orShould().implement(RagModelPort.class);

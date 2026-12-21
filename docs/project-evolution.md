@@ -15,11 +15,12 @@ previous one without moving provider or transport concerns into the application 
 | Step 4 — Tool Calling | Model can select bounded read-only Java functions and use their results | [Step 4](step-04-tool-calling.md) |
 | Step 5 — RAG | Questions retrieve semantically relevant chunks before grounded generation | [Step 5](step-05-rag.md) |
 | Step 6 — Vector Database | RAG chunks and embeddings persist in PostgreSQL with pgvector | [Step 6](step-06-vector-database.md) |
+| Step 7 — Memory | Conversation-scoped chat replays a bounded window of recent turns | [Step 7](step-07-memory.md) |
 
 The key behavioral evolution is:
 
 ```text
-Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools → RAG → Durable vectors
+Initialization → Basic chat → Generated API contract → Controlled prompts → Typed output → Tools → RAG → Durable vectors → Memory
 ```
 
 Step 1 established reliable question-and-answer transport. Step 2 retained that contract and added
@@ -40,6 +41,11 @@ flow can be studied separately from database persistence, which belongs to Step 
 Step 6 replaces that process-local index with a Flyway-managed PostgreSQL/pgvector store. The RAG
 ports and HTTP contract stay stable while source replacement becomes transactional and embeddings
 survive application restarts.
+
+Step 7 adds an opt-in conversation endpoint backed by Spring AI's `MessageChatMemoryAdvisor` and a
+bounded `MessageWindowChatMemory`. Caller-managed IDs isolate concurrent conversations, and a
+delete operation explicitly clears one window. Earlier chat, tool, and RAG operations remain
+stateless and backward compatible.
 
 ## Supporting documentation
 

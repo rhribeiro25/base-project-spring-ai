@@ -1,6 +1,6 @@
 # Project architecture
 
-This project supports chat, controlled tools, and grounded questions over HTTP. It uses hexagonal
+This project supports stateless and conversational chat, controlled tools, and grounded questions over HTTP. It uses hexagonal
 architecture: ports separate application logic from HTTP, Ollama, embeddings, and vector storage,
 while prompt composition and Spring AI types stay inside outbound infrastructure.
 
@@ -15,11 +15,11 @@ flowchart TB
     subgraph api["Spring Boot API · port 8080 by default"]
         direction TB
         subgraph rest["Inbound adapter · infrastructure/adapter/in/rest"]
-            controller["Generated ChatApi + ToolCallingApi + RagApi + DTOs<br/>Controllers + REST mappers"]
+            controller["Generated ChatApi + ConversationMemoryApi + ToolCallingApi + RagApi + DTOs<br/>Controllers + REST mappers"]
         end
 
         subgraph core["Application core · plain Java"]
-            usecase["Chat, tools, ingestion, and grounded-question use cases<br/>Input interfaces"]
+            usecase["Chat, conversation, tools, ingestion, and grounded-question use cases<br/>Input interfaces"]
             service["Focused application services<br/>Orchestrate model and knowledge ports"]
             port["Model + knowledge-store ports<br/>Output interfaces"]
             domain["Messages, responses, tools, and RAG values<br/>Enforce domain invariants"]
@@ -27,12 +27,13 @@ flowchart TB
 
         subgraph outbound["Outbound adapters · infrastructure/adapter/out/ai"]
             prompt["ChatPromptFactory<br/>Render system + user templates with context"]
-            adapter["Ollama text + structured + tool adapters<br/>Convert provider failures to AiProviderException"]
+            adapter["Ollama text + conversational + structured + tool adapters<br/>Convert provider failures to AiProviderException"]
             springai["Spring AI ChatClient<br/>Send Prompt and read answer"]
             tools["ReadOnlyAssistantTools<br/>Arithmetic + current date"]
             rag["RAG prompt + Ollama adapter<br/>Grounded generation"]
             store["PgVectorKnowledgeStoreAdapter<br/>Transactional replace + retrieve"]
             vector["Spring AI PgVectorStore + EmbeddingModel<br/>Durable semantic index"]
+            memory["MessageChatMemoryAdvisor + MessageWindowChatMemory<br/>Bounded process-local windows"]
         end
 
         wiring["BeanConfiguration<br/>Wire text and structured use cases to their ports"]
@@ -42,7 +43,7 @@ flowchart TB
     postgres[("PostgreSQL 18 + pgvector<br/>Flyway schema + vector(768)")]
 
     client -->|"POST chat, tool, ingestion, or RAG endpoint"| controller
-    controller -->|"ask or askStructured"| usecase
+    controller -->|"ask, askStructured, or clear"| usecase
     service -. implements .-> usecase
     usecase -->|"handled by"| service
     service -->|"generate or generateStructured"| port
@@ -52,6 +53,8 @@ flowchart TB
     prompt -->|"Prompt: system + user"| springai
     springai -->|"HTTP"| ollama
     springai -->|"selected tool call"| tools
+    adapter --> memory
+    memory -->|"prior messages by conversation ID"| springai
     tools -->|"bounded result"| springai
     service -. "uses domain values" .-> domain
     wiring -. "wires" .-> service
@@ -68,7 +71,7 @@ flowchart TB
     classDef boundary fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef application fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef external fill:#fef3c7,stroke:#b45309,color:#78350f
-    class controller,prompt,adapter,springai,tools,rag,store,vector boundary
+    class controller,prompt,adapter,springai,tools,rag,store,vector,memory boundary
     class usecase,service,port,domain application
     class client,ollama,postgres external
 ```
@@ -90,6 +93,12 @@ only for that call. Spring AI's `ToolCallingAdvisor` manages the model → tool 
 `ReadOnlyAssistantTools` exposes bounded arithmetic and current-date functions. The normal and
 structured operations send no callable tool definitions.
 
+The conversation operation follows its own `AskConversationalAiUseCase` and
+`ConversationalChatModelPort`. Its adapter registers `MessageChatMemoryAdvisor` on a dedicated
+`ChatClient`, passes the validated `ConversationId` on every call, and stores user/assistant turns
+in a `MessageWindowChatMemory`. `DELETE` clears only the named window. The existing text,
+structured, tool, and RAG clients do not register this advisor, so their behavior stays stateless.
+
 The RAG ingestion operation maps validated text to `KnowledgeDocument`, then
 `KnowledgeIngestionService` calls `KnowledgeStorePort.replace`. The pgvector adapter splits the
 text, retains source metadata, deletes older chunks for the source, and delegates embeddings and
@@ -108,11 +117,13 @@ interfaces. Swagger UI serves the same static contract, so runtime documentation
 generation cannot drift.
 
 The core depends on Java and domain types. HTTP and Spring AI live under `infrastructure/adapter`;
-`BeanConfiguration` is the composition root that scans those adapters and connects both model ports
-to their use cases. `PocApplication` limits its component scan to that configuration boundary.
+`BeanConfiguration` and focused feature configurations form the composition root that scans those
+adapters and connects model ports to their use cases. `PocApplication` limits its component scan to
+that configuration boundary.
 Prompt resources and their paths are external configuration. A different provider can implement
-an output port without changing the corresponding service. There is currently no conversation
-history, authentication, or document-level authorization. Flyway owns the PostgreSQL vector schema,
+an output port without changing the corresponding service. Conversation memory is bounded and
+process-local rather than a durable or auditable history. There is currently no authentication or
+document-level authorization, so conversation IDs are not security boundaries. Flyway owns the PostgreSQL vector schema,
 and the 768-dimension contract must remain aligned with `nomic-embed-text`.
 
 ## How Docker starts the project
@@ -149,6 +160,8 @@ Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/a
 [prompt factory](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/prompt/ChatPromptFactory.java),
 [text adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaChatModelAdapter.java),
 [structured adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaStructuredChatModelAdapter.java),
+[conversation controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ConversationMemoryController.java),
+[conversation adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaConversationalChatModelAdapter.java),
 [tool-calling controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ToolCallingController.java),
 [tool-calling adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaToolCallingChatModelAdapter.java),
 [read-only tools](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/tool/ReadOnlyAssistantTools.java),

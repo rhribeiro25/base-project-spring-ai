@@ -66,3 +66,5 @@ app:
       prompts:
         system: classpath:/prompts/rag-system.st
         user: classpath:/prompts/rag-user.st
+    memory:
+      max-messages: ${CHAT_MEMORY_MAX_MESSAGES:20}

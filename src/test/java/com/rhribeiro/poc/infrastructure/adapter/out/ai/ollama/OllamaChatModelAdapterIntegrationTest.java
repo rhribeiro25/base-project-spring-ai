@@ -6,6 +6,8 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
@@ -28,6 +30,7 @@ import static org.assertj.core.api.Assertions.*;
 class OllamaChatModelAdapterIntegrationTest {
     private static final AtomicInteger UPSTREAM_STATUS = new AtomicInteger(200);
     private static final AtomicReference<String> REQUEST = new AtomicReference<>();
+    private static final List<String> REQUESTS = new CopyOnWriteArrayList<>();
     private static final AtomicReference<String> ANSWER = new AtomicReference<>("Hello Renan");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpServer OLLAMA = createServer();
@@ -40,7 +43,9 @@ class OllamaChatModelAdapterIntegrationTest {
         try {
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/api/chat", exchange -> {
-                REQUEST.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                REQUEST.set(request);
+                REQUESTS.add(request);
                 String body = """
                         {"model":"qwen3:4b","message":{"role":"assistant","content":%s},
                          "done":true,"done_reason":"stop","prompt_eval_count":3,"eval_count":2}
@@ -72,6 +77,7 @@ class OllamaChatModelAdapterIntegrationTest {
         ANSWER.set("Hello Renan");
         UPSTREAM_STATUS.set(200);
         REQUEST.set(null);
+        REQUESTS.clear();
         client = RestClient.builder().baseUrl("http://127.0.0.1:" + port).build();
     }
 
@@ -114,6 +120,39 @@ class OllamaChatModelAdapterIntegrationTest {
                 "USER_QUESTION_BEGIN",
                 "Which plan applies?",
                 "USER_QUESTION_END");
+    }
+
+    @Test
+    void retainsIsolatesAndClearsConversationMemory() {
+        ANSWER.set("Nice to meet you, Renan");
+        client.post().uri("/api/v1/chat/conversations/memory-integration-a")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"My name is Renan\"}").retrieve().body(String.class);
+
+        ANSWER.set("Your name is Renan");
+        client.post().uri("/api/v1/chat/conversations/memory-integration-a")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"What is my name?\"}").retrieve().body(String.class);
+
+        assertThat(REQUESTS).hasSize(2);
+        assertThat(REQUESTS.get(1)).contains(
+                "My name is Renan", "Nice to meet you, Renan", "What is my name?");
+
+        client.post().uri("/api/v1/chat/conversations/memory-integration-b")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"What is my name?\"}").retrieve().body(String.class);
+        assertThat(REQUESTS.get(2))
+                .contains("What is my name?")
+                .doesNotContain("My name is Renan", "Nice to meet you, Renan");
+
+        client.delete().uri("/api/v1/chat/conversations/memory-integration-a")
+                .retrieve().toBodilessEntity();
+        client.post().uri("/api/v1/chat/conversations/memory-integration-a")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\":\"Do you still know my name?\"}").retrieve().body(String.class);
+        assertThat(REQUESTS.get(3))
+                .contains("Do you still know my name?")
+                .doesNotContain("My name is Renan", "Nice to meet you, Renan");
     }
 
     @Test

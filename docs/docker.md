@@ -63,6 +63,12 @@ curl -i http://localhost:8080/api/v1/rag/documents \
 curl -i http://localhost:8080/api/v1/rag/ask \
   -H 'Content-Type: application/json' \
   -d '{"question":"How long do I have to request a refund?"}'
+curl -i http://localhost:8080/api/v1/chat/conversations/docker-demo \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Remember that my preferred language is Java."}'
+curl -i http://localhost:8080/api/v1/chat/conversations/docker-demo \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"What is my preferred language?"}'
 ```
 
 The health endpoint verifies the API. A successful text or structured chat request additionally
@@ -71,6 +77,7 @@ conversion into the typed response. The tool request verifies the two-model-call
 local Java tool execution.
 The two RAG requests verify embedding, pgvector persistence, retrieval, and grounded generation.
 Restarting only `app` preserves indexed data in PostgreSQL.
+Conversation memory is process-local, so restarting `app` clears conversation windows.
 
 The latest local verification found `qwen3:4b` loaded, the application health status `UP`, and a
 successful model-generated chat response.
@@ -85,6 +92,7 @@ The application always listens on port `8080` inside its container. `SERVER_PORT
 host mapping. The initializer and API share both model variables. `RAG_TOP_K` and
 `RAG_SIMILARITY_THRESHOLD` can tune retrieval while keeping defaults of `6` and `0.7`.
 `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_PORT` configure the local database.
+`CHAT_MEMORY_MAX_MESSAGES` configures a per-conversation window from 2 through 100 messages.
 
 ## Develop with the API on the host
 

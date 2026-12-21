@@ -1,6 +1,7 @@
 package com.rhribeiro.poc.infrastructure.adapter.in.rest.mapper;
 
 import com.rhribeiro.poc.domain.model.AiResponse;
+import com.rhribeiro.poc.domain.model.ConversationId;
 import com.rhribeiro.poc.domain.model.Message;
 import com.rhribeiro.poc.domain.model.StructuredAiResponse;
 import com.rhribeiro.poc.infrastructure.adapter.in.rest.generated.model.ChatRequest;
@@ -10,6 +11,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ChatRestMapper {
+    public ConversationId toConversationId(String value) {
+        return new ConversationId(value);
+    }
+
     public Message toDomain(ChatRequest request) {
         return new Message(request.getMessage(), request.getContext());
     }
