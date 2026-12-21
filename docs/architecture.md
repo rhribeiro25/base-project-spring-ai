@@ -1,7 +1,8 @@
 # Project architecture
 
-This project supports stateless and conversational chat, controlled tools, and grounded questions over HTTP. It uses hexagonal
-architecture: ports separate application logic from HTTP, Ollama, embeddings, and vector storage,
+This project supports stateless and conversational chat, controlled tools, grounded questions,
+and read-only MCP tools over HTTP. It uses hexagonal architecture: ports separate application logic
+from REST, MCP, Ollama, embeddings, and vector storage,
 while prompt composition and Spring AI types stay inside outbound infrastructure.
 
 ## How a message travels
@@ -10,17 +11,22 @@ Solid arrows show the request path. Dashed arrows show interface implementations
 
 ```mermaid
 flowchart TB
-    client["Client: curl, Postman, or another app"]
+    client["REST client: curl, Postman, or another app"]
+    mcpclient["MCP client: Inspector, IDE, or agent host"]
 
     subgraph api["Spring Boot API · port 8080 by default"]
         direction TB
         subgraph rest["Inbound adapter · infrastructure/adapter/in/rest"]
             controller["Generated ChatApi + ConversationMemoryApi + ToolCallingApi + RagApi + DTOs<br/>Controllers + REST mappers"]
         end
+        subgraph mcpin["Inbound adapter · infrastructure/adapter/in/mcp"]
+            mcptools["AssistantMcpTools<br/>Schemas, hints, validation, structured results"]
+            mcptransport["Spring AI MCP WebMVC server<br/>Streamable HTTP · POST /mcp"]
+        end
 
         subgraph core["Application core · plain Java"]
             usecase["Chat, conversation, tools, ingestion, and grounded-question use cases<br/>Input interfaces"]
-            service["Focused application services<br/>Orchestrate model and knowledge ports"]
+            service["Focused application services<br/>Models, knowledge, memory, arithmetic, and dates"]
             port["Model + knowledge-store ports<br/>Output interfaces"]
             domain["Messages, responses, tools, and RAG values<br/>Enforce domain invariants"]
         end
@@ -43,6 +49,9 @@ flowchart TB
     postgres[("PostgreSQL 18 + pgvector<br/>Flyway schema + vector(768)")]
 
     client -->|"POST chat, tool, ingestion, or RAG endpoint"| controller
+    mcpclient -->|"initialize, tools/list, tools/call"| mcptransport
+    mcptransport --> mcptools
+    mcptools -->|"calculate or currentDate"| usecase
     controller -->|"ask, askStructured, or clear"| usecase
     service -. implements .-> usecase
     usecase -->|"handled by"| service
@@ -71,9 +80,9 @@ flowchart TB
     classDef boundary fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef application fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef external fill:#fef3c7,stroke:#b45309,color:#78350f
-    class controller,prompt,adapter,springai,tools,rag,store,vector,memory boundary
+    class controller,mcptools,mcptransport,prompt,adapter,springai,tools,rag,store,vector,memory boundary
     class usecase,service,port,domain application
-    class client,ollama,postgres external
+    class client,mcpclient,ollama,postgres external
 ```
 
 1. The client sends `{"message":"Explain SOLID principles"}` to `POST /api/v1/chat`.
@@ -90,8 +99,15 @@ failures are translated to the same safe `502` contract as other provider failur
 
 The tool-calling operation uses a third dedicated adapter and `ChatClient`. Tools are registered
 only for that call. Spring AI's `ToolCallingAdvisor` manages the model → tool → model loop, while
-`ReadOnlyAssistantTools` exposes bounded arithmetic and current-date functions. The normal and
-structured operations send no callable tool definitions.
+`ReadOnlyAssistantTools` adapts the application-owned `AssistantCapabilitiesUseCase` to Spring AI
+tool callbacks. The normal and structured operations send no callable tool definitions.
+
+The MCP operation is a second inbound adapter over the same application capability. Spring AI's
+WebMVC MCP server handles Streamable HTTP protocol negotiation at `/mcp`, scans
+`AssistantMcpTools`, and publishes only `calculate_arithmetic` and `get_current_date`. Tool schemas,
+descriptions, structured output schemas, and read-only/idempotent/closed-world hints are part of the
+protocol response. MCP calls do not invoke Ollama: the client calls the application use case
+directly through the adapter.
 
 The conversation operation follows its own `AskConversationalAiUseCase` and
 `ConversationalChatModelPort`. Its adapter registers `MessageChatMemoryAdvisor` on a dedicated
@@ -110,11 +126,13 @@ not model output.
 
 `GlobalExceptionHandler` returns `400` for invalid requests or malformed JSON, and `502` for provider failures or empty model responses.
 
-The contract at `src/main/resources/static/openapi/chat-api.yaml` is the source of truth. Gradle
-validates it and generates the `ChatApi`, `ToolCallingApi`, and `RagApi` interfaces plus HTTP DTOs
+The REST contract at `src/main/resources/static/openapi/chat-api.yaml` is the source of truth. Gradle
+validates it and generates the `ChatApi`, `ConversationMemoryApi`, `ToolCallingApi`, and `RagApi`
+interfaces plus HTTP DTOs
 under `build/generated/openapi` before Java compilation. Controllers implement those generated
 interfaces. Swagger UI serves the same static contract, so runtime documentation and build-time
 generation cannot drift.
+MCP has its own negotiated JSON-RPC contract and is intentionally not duplicated in OpenAPI.
 
 The core depends on Java and domain types. HTTP and Spring AI live under `infrastructure/adapter`;
 `BeanConfiguration` and focused feature configurations form the composition root that scans those
@@ -125,6 +143,8 @@ an output port without changing the corresponding service. Conversation memory i
 process-local rather than a durable or auditable history. There is currently no authentication or
 document-level authorization, so conversation IDs are not security boundaries. Flyway owns the PostgreSQL vector schema,
 and the 768-dimension contract must remain aligned with `nomic-embed-text`.
+The MCP endpoint is also unauthenticated in this local learning project, but exposes only bounded
+pure functions with no database, filesystem, network, credential, or mutation access.
 
 ## How Docker starts the project
 
@@ -165,6 +185,8 @@ Implementation: [controller](../src/main/java/com/rhribeiro/poc/infrastructure/a
 [tool-calling controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/ToolCallingController.java),
 [tool-calling adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/ollama/OllamaToolCallingChatModelAdapter.java),
 [read-only tools](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/tool/ReadOnlyAssistantTools.java),
+[assistant capability service](../src/main/java/com/rhribeiro/poc/application/service/AssistantCapabilitiesService.java),
+[MCP tools](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/mcp/AssistantMcpTools.java),
 [RAG controller](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/in/rest/RagController.java),
 [RAG service](../src/main/java/com/rhribeiro/poc/application/service/AskRagService.java),
 [knowledge store adapter](../src/main/java/com/rhribeiro/poc/infrastructure/adapter/out/ai/rag/PgVectorKnowledgeStoreAdapter.java),

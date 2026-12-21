@@ -34,6 +34,27 @@ spring:
         max-document-batch-size: 1000
     retry:
       max-attempts: 1
+    mcp:
+      server:
+        name: ${MCP_SERVER_NAME:base-project-spring-ai}
+        version: ${MCP_SERVER_VERSION:0.1.0}
+        instructions: >-
+          Read-only deterministic tools for exact arithmetic and current calendar dates.
+          Use calculate_arithmetic for calculations and get_current_date for date questions.
+        protocol: STREAMABLE
+        type: SYNC
+        request-timeout: 10s
+        expose-mcp-client-tools: false
+        tool-change-notification: false
+        annotation-scanner:
+          enabled: true
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+        streamable-http:
+          mcp-endpoint: /mcp
   http:
     client:
       connect-timeout: 5s

@@ -8,6 +8,8 @@ The RAG endpoints can ingest project knowledge and answer questions from semanti
 chunks while returning the sources used.
 Conversation-scoped chat retains a bounded window of recent turns for contextual follow-up
 questions while keeping the original chat operation stateless.
+The application also exposes bounded read-only capabilities to external MCP clients over
+Streamable HTTP.
 
 The project uses hexagonal architecture and an OpenAPI-first HTTP contract. Gradle validates the
 contract and generates the API interface and DTOs before compiling the application.
@@ -77,6 +79,19 @@ curl -i http://localhost:8080/api/v1/chat/conversations/demo-session \
 curl -i -X DELETE http://localhost:8080/api/v1/chat/conversations/demo-session
 ```
 
+Discover and call MCP tools with the MCP Inspector CLI (Node.js 22.19 or later):
+
+```bash
+npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
+  --transport http --server-url http://localhost:8080/mcp \
+  --method tools/list --format json
+
+npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
+  --transport http --server-url http://localhost:8080/mcp \
+  --method tools/call --tool-name calculate_arithmetic \
+  --tool-args-json '{"left":12.5,"operation":"MULTIPLY","right":4}' --format json
+```
+
 Stop the services while preserving the downloaded model:
 
 ```bash
@@ -94,6 +109,7 @@ make down
 - [Step 5 — Retrieval-Augmented Generation](docs/step-05-rag.md)
 - [Step 6 — PostgreSQL Vector Database](docs/step-06-vector-database.md)
 - [Step 7 — Conversation Memory](docs/step-07-memory.md)
+- [Step 8 — Model Context Protocol](docs/step-08-mcp.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -108,6 +124,7 @@ make down
 | Java | 25 |
 | Spring Boot | 4.1.1 |
 | Spring AI | 2.0.1 |
+| MCP Java SDK | 2.0.0 (managed by the Spring AI BOM) |
 | PostgreSQL / pgvector | 18 / 1.0.0 |
 | Flyway | 12.4.0 |
 | Testcontainers | 2.0.5 |
@@ -133,6 +150,8 @@ make down
 | `DB_USERNAME` | `rag` | PostgreSQL application user |
 | `DB_PASSWORD` | `rag` | Local-development PostgreSQL password |
 | `CHAT_MEMORY_MAX_MESSAGES` | `20` | Maximum recent messages retained per conversation |
+| `MCP_SERVER_NAME` | `base-project-spring-ai` | Name advertised during MCP initialization |
+| `MCP_SERVER_VERSION` | `0.1.0` | Server implementation version advertised to MCP clients |
 
 ## Build
 
@@ -148,6 +167,7 @@ the architectural rules, and creates the executable JAR.
 ## Current scope
 
 Basic Chat, Prompt Engineering, Structured Output, read-only Tool Calling, RAG, durable pgvector
-storage, and bounded Conversation Memory are complete. MCP is the next roadmap step. The
-application currently has no authentication, durable chat history, document-level authorization,
+storage, bounded Conversation Memory, and a read-only MCP server are complete. Multi-provider
+support is the next roadmap step. The application currently has no authentication, durable chat
+history, document-level authorization,
 external side-effecting tools, or privileged LLM-controlled actions.
