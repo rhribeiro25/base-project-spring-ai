@@ -62,11 +62,23 @@ extracts that behavior into plain Java application code:
 | Input port | `AssistantCapabilitiesUseCase` | Provider- and protocol-independent arithmetic/date contract |
 | Application service | `AssistantCapabilitiesService` | Bounds, semantic validation, clock use, deterministic calculation |
 | Existing AI adapter | `ReadOnlyAssistantTools` | Convert use-case results to Step 4 model-facing strings |
-| MCP inbound adapter | `AssistantMcpTools` | Publish MCP names, descriptions, schemas, hints, and structured results |
+| MCP inbound adapter | `AssistantMcpTools` | Validate wire arguments and invoke the application capability |
+| MCP error mapper | `McpToolErrorMapper` | Convert application and unexpected failures to stable tool-error results |
+| MCP configuration | `McpConfiguration` | Publish names, descriptions, schemas, hints, handlers, and transport security |
 | MCP transport | Spring AI WebMVC MCP server | Initialize sessions and handle `tools/list` / `tools/call` over `/mcp` |
 
 The domain and application layers import no MCP or Spring types. The MCP adapter depends inward on
 the input port, and the same use case remains testable without HTTP, MCP, Spring, or Ollama.
+
+The inbound MCP adapter is organized by boundary responsibility, matching the REST adapter's use of
+subpackages:
+
+```text
+in/mcp/
+├── tool/       # MCP tool handlers and wire-argument validation
+├── error/      # stable codes, failure payloads, and exception-to-result mapping
+└── transport/  # HTTP tracing, transport context, and security-related request handling
+```
 
 ## Discovery and call flow
 
@@ -112,9 +124,53 @@ sequenceDiagram
     Server-->>Client: isError=false + {value: "3"}
 ```
 
-Semantic failures throw model-readable `IllegalArgumentException` messages. Spring AI converts
-them to MCP tool results with `isError=true`; the session remains usable. Messages never include
-stack traces, SQL, file paths, credentials, or rejected caller values.
+Semantic failures remain ordinary application exceptions until they reach the MCP adapter. The
+adapter maps them to explicit `CallToolResult` values with `isError=true`; the session remains
+usable. Messages never include stack traces, SQL, file paths, credentials, or rejected caller
+values.
+
+## Three-level error contract
+
+The MCP boundary keeps transport, protocol, and tool failures separate. A client can decide how to
+recover without parsing arbitrary exception text.
+
+| Level | Used for | Wire contract | Examples |
+| --- | --- | --- | --- |
+| HTTP | Transport and request security | Non-2xx HTTP status, no tool result | Invalid Origin `403`, invalid Host `421`, invalid transport headers `400` |
+| JSON-RPC | MCP protocol violations | JSON-RPC `error` with a standard negative code | Unknown method `-32601`, invalid request `-32600`, internal protocol failure `-32603` |
+| Tool result | Structurally or semantically valid `tools/call` that the tool cannot complete | Normal JSON-RPC result with `isError: true` | Missing tool argument, division by zero, sanitized internal failure |
+
+The application disables the SDK's default tool-input validator and performs equivalent structural
+checks in `AssistantMcpTools`. This is deliberate: missing, null, incorrectly typed, and unexpected
+arguments all pass through the same MCP-edge mapper and receive a stable code and trace identifier.
+The published JSON schemas remain strict and continue guiding clients before invocation.
+
+Tool failures expose JSON text with this stable shape and repeat the trace metadata in `_meta`:
+
+```json
+{
+  "code": "CAPABILITY_DIVISION_BY_ZERO",
+  "message": "right must not be zero when operation is DIVIDE",
+  "traceId": "4d1f6c0d-4c0d-4e31-bf4e-4e11c170c44e",
+  "retryable": false
+}
+```
+
+Current tool codes are:
+
+- `MCP_INVALID_PARAMETER` for missing, null, incorrectly typed, or unexpected arguments;
+- `CAPABILITY_INVALID_ARGUMENTS` for rejected arithmetic operands;
+- `CAPABILITY_DIVISION_BY_ZERO` for division by zero;
+- `CAPABILITY_INVALID_ZONE` for malformed or unknown time zones;
+- `MCP_INTERNAL_ERROR` for an unexpected implementation failure.
+
+Unexpected failures return a generic retryable message. Their original exception is written only
+to the server log and never crosses the MCP boundary.
+
+Every `/mcp` response includes `X-Trace-Id`. A safe caller-provided value is preserved; otherwise
+the server generates a UUID. The same value enters the transport context, tool result metadata,
+and structured logs. Log events use key/value fields such as `event`, `tool`, `code`, `traceId`,
+`retryable`, HTTP `status`, and `durationMs`.
 
 ## Configuration
 
@@ -133,7 +189,22 @@ spring:
 
 The server advertises tool capability only. Resource, prompt, and completion capabilities are
 disabled; downstream MCP client tools are not re-exposed; and change notifications are disabled
-because the tool set is static.
+because the tool set is static. Tool specifications are registered explicitly, so the annotation
+scanner is disabled.
+
+Transport security allows only configured Origin and Host values:
+
+```yaml
+app:
+  mcp:
+    transport:
+      allowed-origins: ${MCP_ALLOWED_ORIGINS:http://localhost:6274,http://127.0.0.1:6274}
+      allowed-hosts: ${MCP_ALLOWED_HOSTS:localhost:*,127.0.0.1:*,app:*}
+```
+
+Origin validation protects browser-driven access and Host validation mitigates DNS rebinding. They
+are transport controls, not user authentication. A production deployment still needs OAuth and
+per-user authorization.
 
 ## Security boundary
 
@@ -174,24 +245,30 @@ MCP Java SDK client. It verifies:
 2. exact discovery of two tools and no accidental callback exposure;
 3. nonblank descriptions, input/output schemas, and all four safety hints;
 4. a successful Streamable HTTP call with structured output;
-5. structural JSON-schema refusal for a missing required argument;
-6. a semantic refusal with `isError=true`;
-7. a successful call on the same session after that refusal.
+5. a missing required argument mapped to `MCP_INVALID_PARAMETER` with `isError=true`;
+6. division by zero mapped to `CAPABILITY_DIVISION_BY_ZERO` with `isError=true`;
+7. a successful call on the same session after that refusal;
+8. untrusted Origin rejection at the HTTP security layer;
+9. an unsupported MCP method represented by JSON-RPC error `-32601`;
+10. an unexpected application failure sanitized as retryable `MCP_INTERNAL_ERROR`;
+11. propagation of the same trace identifier through headers, tool content, and metadata.
 
 No live model or API key is involved.
 
-For a running local stack, Node.js 22.19 or later can use the pinned Inspector CLI:
+For a running local stack, the repository provides a pinned Inspector, shared connection
+configuration, interactive web UI, and CLI smoke checks:
 
 ```bash
-npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
-  --transport http --server-url http://localhost:8080/mcp \
-  --method tools/list --format json
-
-npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
-  --transport http --server-url http://localhost:8080/mcp \
-  --method tools/call --tool-name calculate_arithmetic \
-  --tool-args-json '{"left":12.5,"operation":"MULTIPLY","right":4}' --format json
+make inspector
+make inspector-tools
+make inspector-calculator
+make inspector-date
 ```
+
+The targets use [`mcp-inspector.json`](../mcp-inspector.json) as a read-only session configuration
+and pin `@modelcontextprotocol/inspector` `2.20.0`. See the dedicated
+[MCP Inspector guide](mcp-inspector.md) for prerequisites, UI workflow, overrides, security notes,
+and troubleshooting.
 
 ## Limitations
 

@@ -79,18 +79,22 @@ curl -i http://localhost:8080/api/v1/chat/conversations/demo-session \
 curl -i -X DELETE http://localhost:8080/api/v1/chat/conversations/demo-session
 ```
 
-Discover and call MCP tools with the MCP Inspector CLI (Node.js 22.19 or later):
+Inspect the MCP server interactively (requires a supported Node.js 22/24/26 release):
 
 ```bash
-npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
-  --transport http --server-url http://localhost:8080/mcp \
-  --method tools/list --format json
-
-npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
-  --transport http --server-url http://localhost:8080/mcp \
-  --method tools/call --tool-name calculate_arithmetic \
-  --tool-args-json '{"left":12.5,"operation":"MULTIPLY","right":4}' --format json
+make inspector
 ```
+
+Run repeatable Inspector CLI checks with the same checked-in connection configuration:
+
+```bash
+make inspector-tools
+make inspector-calculator
+make inspector-date
+```
+
+See [MCP Inspector](docs/mcp-inspector.md) for UI usage, configuration overrides, security notes,
+and troubleshooting.
 
 Stop the services while preserving the downloaded model:
 
@@ -110,6 +114,7 @@ make down
 - [Step 6 — PostgreSQL Vector Database](docs/step-06-vector-database.md)
 - [Step 7 — Conversation Memory](docs/step-07-memory.md)
 - [Step 8 — Model Context Protocol](docs/step-08-mcp.md)
+- [MCP Inspector](docs/mcp-inspector.md)
 - [Architecture](docs/architecture.md)
 - [Docker setup and runtime](docs/docker.md)
 - [OpenAPI and Swagger](docs/openapi.md)
@@ -125,6 +130,7 @@ make down
 | Spring Boot | 4.1.1 |
 | Spring AI | 2.0.1 |
 | MCP Java SDK | 2.0.0 (managed by the Spring AI BOM) |
+| MCP Inspector | 2.20.0 |
 | PostgreSQL / pgvector | 18 / 1.0.0 |
 | Flyway | 12.4.0 |
 | Testcontainers | 2.0.5 |
@@ -152,6 +158,8 @@ make down
 | `CHAT_MEMORY_MAX_MESSAGES` | `20` | Maximum recent messages retained per conversation |
 | `MCP_SERVER_NAME` | `base-project-spring-ai` | Name advertised during MCP initialization |
 | `MCP_SERVER_VERSION` | `0.1.0` | Server implementation version advertised to MCP clients |
+| `MCP_ALLOWED_ORIGINS` | `http://localhost:6274,http://127.0.0.1:6274` | Browser origins accepted by the MCP transport security boundary |
+| `MCP_ALLOWED_HOSTS` | `localhost:*,127.0.0.1:*,app:*` | HTTP Host values accepted by the MCP transport security boundary |
 
 ## Build
 
