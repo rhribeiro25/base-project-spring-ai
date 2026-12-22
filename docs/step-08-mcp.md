@@ -180,18 +180,20 @@ MCP Java SDK client. It verifies:
 
 No live model or API key is involved.
 
-For a running local stack, Node.js 22.19 or later can use the pinned Inspector CLI:
+For a running local stack, the repository provides a pinned Inspector, shared connection
+configuration, interactive web UI, and CLI smoke checks:
 
 ```bash
-npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
-  --transport http --server-url http://localhost:8080/mcp \
-  --method tools/list --format json
-
-npx --yes @modelcontextprotocol/inspector@2.8.0 --cli \
-  --transport http --server-url http://localhost:8080/mcp \
-  --method tools/call --tool-name calculate_arithmetic \
-  --tool-args-json '{"left":12.5,"operation":"MULTIPLY","right":4}' --format json
+make inspector
+make inspector-tools
+make inspector-calculator
+make inspector-date
 ```
+
+The targets use [`mcp-inspector.json`](../mcp-inspector.json) as a read-only session configuration
+and pin `@modelcontextprotocol/inspector` `2.20.0`. See the dedicated
+[MCP Inspector guide](mcp-inspector.md) for prerequisites, UI workflow, overrides, security notes,
+and troubleshooting.
 
 ## Limitations
 

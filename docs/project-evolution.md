@@ -58,6 +58,7 @@ Streamable HTTP without involving an LLM.
 - [Architecture](architecture.md)
 - [Docker setup and runtime](docker.md)
 - [Build and testing](testing.md)
+- [MCP Inspector](mcp-inspector.md)
 - [Cloud environment](cloud-environment.md)
 - [Development roadmap](development-steps.md)
 

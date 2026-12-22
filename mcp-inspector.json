@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "base-project-spring-ai": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "protocolEra": "legacy",
+      "connectionTimeout": 30000,
+      "requestTimeout": 30000
+    }
+  }
+}
