@@ -1,4 +1,4 @@
-package com.rhribeiro.poc.infrastructure.adapter.in.rest;
+package com.rhribeiro.poc.infrastructure.adapter.in.rest.controller;
 
 import com.rhribeiro.poc.application.port.in.AskAiWithToolsUseCase;
 import com.rhribeiro.poc.infrastructure.adapter.in.rest.generated.api.ToolCallingApi;

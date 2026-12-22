@@ -47,7 +47,7 @@ spring:
         expose-mcp-client-tools: false
         tool-change-notification: false
         annotation-scanner:
-          enabled: true
+          enabled: false
         capabilities:
           tool: true
           resource: false
@@ -89,3 +89,7 @@ app:
         user: classpath:/prompts/rag-user.st
     memory:
       max-messages: ${CHAT_MEMORY_MAX_MESSAGES:20}
+  mcp:
+    transport:
+      allowed-origins: ${MCP_ALLOWED_ORIGINS:http://localhost:6274,http://127.0.0.1:6274}
+      allowed-hosts: ${MCP_ALLOWED_HOSTS:localhost:*,127.0.0.1:*,app:*}

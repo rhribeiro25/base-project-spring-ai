@@ -158,6 +158,8 @@ make down
 | `CHAT_MEMORY_MAX_MESSAGES` | `20` | Maximum recent messages retained per conversation |
 | `MCP_SERVER_NAME` | `base-project-spring-ai` | Name advertised during MCP initialization |
 | `MCP_SERVER_VERSION` | `0.1.0` | Server implementation version advertised to MCP clients |
+| `MCP_ALLOWED_ORIGINS` | `http://localhost:6274,http://127.0.0.1:6274` | Browser origins accepted by the MCP transport security boundary |
+| `MCP_ALLOWED_HOSTS` | `localhost:*,127.0.0.1:*,app:*` | HTTP Host values accepted by the MCP transport security boundary |
 
 ## Build
 
